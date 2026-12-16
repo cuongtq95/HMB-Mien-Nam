@@ -306,14 +306,14 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 min-[360px]:grid-cols-3 sm:inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 w-full sm:w-auto lg:ml-auto">
+            <div className="grid grid-cols-2 min-[360px]:grid-cols-3 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 w-full sm:w-auto lg:ml-auto">
               <button
                 type="button"
                 onClick={() => setSelectedStatus('ALL')}
-                className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'ALL'
-                    ? 'bg-white text-slate-900 border border-slate-200'
-                    : 'text-slate-700 hover:text-slate-950'
+                    ? 'bg-slate-900 text-white border border-slate-900'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
                 }`}
               >
                 Tất cả
@@ -321,10 +321,10 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedStatus('ACTIVE')}
-                className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'ACTIVE'
-                    ? 'bg-emerald-700 text-white'
-                    : 'text-slate-700 hover:text-slate-950'
+                    ? 'bg-emerald-700 text-white border border-emerald-700'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
                 }`}
               >
                 Có điểm
@@ -332,10 +332,10 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedStatus('TOP5')}
-                className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'TOP5'
-                    ? 'bg-amber-800 text-white'
-                    : 'text-slate-700 hover:text-slate-950'
+                    ? 'bg-amber-800 text-white border border-amber-800'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
                 }`}
               >
                 Top 5
@@ -343,10 +343,10 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedStatus('TOP10')}
-                className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'TOP10'
-                    ? 'bg-red-700 text-white'
-                    : 'text-slate-700 hover:text-slate-950'
+                    ? 'bg-red-700 text-white border border-red-700'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
                 }`}
               >
                 Top 10
@@ -354,10 +354,10 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedStatus('ZERO')}
-                className={`col-span-2 sm:col-span-1 min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
+                className={`col-span-2 sm:col-span-1 min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'ZERO'
-                    ? 'bg-slate-800 text-white'
-                    : 'text-slate-700 hover:text-slate-950'
+                    ? 'bg-slate-700 text-white border border-slate-700'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
                 }`}
               >
                 Chưa điểm

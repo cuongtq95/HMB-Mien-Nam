@@ -89,7 +89,7 @@ export const NebiolinaPodium: React.FC<NebiolinaPodiumProps> = ({
     <section className="space-y-3 sm:space-y-4" aria-labelledby="nebiolina-podium-title">
       {/* Header bar */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 sm:gap-3">
-        <div className="space-y-1">
+        <div className="space-y-1 px-1 sm:px-0">
           <h2
             id="nebiolina-podium-title"
             className="text-[17px] sm:text-2xl font-bold sm:font-extrabold text-slate-900 tracking-tight flex items-center gap-2 sm:gap-2.5 leading-snug"
@@ -99,8 +99,8 @@ export const NebiolinaPodium: React.FC<NebiolinaPodiumProps> = ({
             </span>
             <span>Vinh Danh Top 4 Đủ Điều Kiện Đạt Giải</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed">
-            Hạng #1 · Hạng #2 · Đồng Hạng #3 (×2) — Đạt ≥ 5 điểm mở mới &amp; DS ≥ 20tr VNĐ.
+          <p className="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed text-pretty">
+            Hạng #1 · Hạng #2 · Đồng Hạng #3 (×2) — Đạt ≥&nbsp;5&nbsp;điểm mở mới &amp; DS&nbsp;≥&nbsp;20tr&nbsp;VNĐ.
           </p>
         </div>
 

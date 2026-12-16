@@ -186,9 +186,9 @@ export const NebiolinaRulesBanner: React.FC<NebiolinaRulesBannerProps> = ({
               />
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Đạt đồng thời <strong className="text-slate-900">≥ 5 điểm mở mới</strong> &amp;{' '}
-              <strong className="text-slate-900">DS ≥ 20tr VNĐ</strong>.
+            <p className="text-xs text-slate-600 leading-relaxed text-pretty">
+              Đạt đồng thời <strong className="text-slate-900">≥&nbsp;5&nbsp;điểm mở mới</strong> và{' '}
+              <strong className="text-slate-900">doanh số ≥&nbsp;20&nbsp;triệu&nbsp;đồng</strong>.
             </p>
           </div>
 

@@ -188,7 +188,7 @@ export const Podium: React.FC<PodiumProps> = ({
     >
       {/* Flat Section Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 sm:gap-4">
-        <div className="space-y-1">
+        <div className="space-y-1 px-1 sm:px-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-slate-600">
             <span className="hidden sm:inline-flex items-center gap-1 text-emerald-700 font-bold">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -208,7 +208,7 @@ export const Podium: React.FC<PodiumProps> = ({
             <span>Vinh Danh Top 5 Xuất Sắc Nhất</span>
           </h2>
           <p className="text-slate-600 text-xs sm:text-sm leading-relaxed text-pretty max-w-2xl">
-            Danh sách 5 cá nhân đạt giải chung cuộc chương trình T8–T10. Nhấn vào từng thẻ để xem bảng điểm chi tiết.
+            Vinh danh 5 cá nhân xuất sắc T8–T10. Nhấn vào từng thẻ để xem chi tiết.
           </p>
         </div>
 

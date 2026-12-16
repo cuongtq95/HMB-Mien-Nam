@@ -174,7 +174,7 @@ export const D2Podium: React.FC<D2PodiumProps> = ({
     >
       {/* Flat Section Header directly on #F8FAFC canvas (Zero nested cards) */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 sm:gap-4">
-        <div className="space-y-1">
+        <div className="space-y-1 px-1 sm:px-0">
           <div className="hidden sm:flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-600">
             <span className="inline-flex items-center gap-1.5 text-emerald-700 font-bold">
               <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
