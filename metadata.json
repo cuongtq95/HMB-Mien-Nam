@@ -1,0 +1,8 @@
+{
+  "name": "HMB Miền Nam - Bảng Thi Đua Nhân Viên Bán Hàng",
+  "description": "Hệ thống theo dõi và cập nhật tiến độ thi đua bán hàng thời gian thực, bảng xếp hạng và phân tích trực quan cho HMB Miền Nam.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

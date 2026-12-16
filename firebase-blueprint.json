@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "CampaignBaseline": {
+      "title": "CampaignBaseline",
+      "description": "Stores the active baseline snapshot and latest observed leaderboard snapshot for a competition campaign (nebiolina, general_d2, or general) so all viewers see consistent rank changes across devices.",
+      "type": "object",
+      "properties": {
+        "campaignId": {
+          "type": "string",
+          "enum": ["nebiolina", "general_d2", "general"],
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Campaign identifier matching the document ID."
+        },
+        "baselinePeriod": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Human-readable date range label of the locked baseline snapshot."
+        },
+        "baselineDate": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Vietnam date (YYYY-MM-DD) when the baseline snapshot was locked."
+        },
+        "baselineHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic fingerprint of the baseline ranking entries."
+        },
+        "baselineEntries": {
+          "type": "array",
+          "description": "Compact ranking entries for the baseline snapshot (max 150 reps)."
+        },
+        "latestPeriod": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Human-readable date range label of the latest observed snapshot."
+        },
+        "latestDate": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Vietnam date (YYYY-MM-DD) when the latest snapshot was observed."
+        },
+        "latestHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic fingerprint of the latest observed ranking entries."
+        },
+        "latestEntries": {
+          "type": "array",
+          "description": "Compact ranking entries for the latest observed snapshot (max 150 reps)."
+        },
+        "snapshotCount": {
+          "type": "integer",
+          "description": "Total number of recorded snapshots for this campaign."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the campaign baseline document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last baseline/snapshot update."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified admin who recorded the update."
+        }
+      },
+      "required": [
+        "campaignId",
+        "baselinePeriod",
+        "baselineDate",
+        "baselineHash",
+        "baselineEntries",
+        "latestPeriod",
+        "latestDate",
+        "latestHash",
+        "latestEntries",
+        "snapshotCount",
+        "createdAt",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    },
+    "RankingSnapshot": {
+      "title": "RankingSnapshot",
+      "description": "An immutable historical snapshot of a campaign leaderboard captured on a specific date or milestone.",
+      "type": "object",
+      "properties": {
+        "campaignId": {
+          "type": "string",
+          "enum": ["nebiolina", "general_d2", "general"],
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent campaign identifier."
+        },
+        "snapshotDate": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Vietnam calendar date (YYYY-MM-DD) when snapshot was captured."
+        },
+        "periodLabel": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Date range label from the Excel sheet at capture time."
+        },
+        "dataHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic fingerprint of the captured entries."
+        },
+        "entries": {
+          "type": "array",
+          "description": "Compact ranking entries captured in this snapshot (max 150 reps)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the snapshot was created."
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified admin who created the snapshot."
+        }
+      },
+      "required": [
+        "campaignId",
+        "snapshotDate",
+        "periodLabel",
+        "dataHash",
+        "entries",
+        "createdAt",
+        "createdByUid"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator record granting snapshot management permissions.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether administrator access is active."
+        }
+      },
+      "required": ["uid", "active"]
+    }
+  },
+  "firestore": {
+    "/campaign_baselines/{campaignId}": {
+      "schema": { "$ref": "#/entities/CampaignBaseline" },
+      "description": "Active baseline and latest snapshot state for each competition campaign (nebiolina, general_d2, general)."
+    },
+    "/campaign_baselines/{campaignId}/snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/RankingSnapshot" },
+      "description": "Immutable historical snapshots archived per campaign for multi-date comparison."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin lookup documents for RBAC authorization."
+    }
+  }
+}

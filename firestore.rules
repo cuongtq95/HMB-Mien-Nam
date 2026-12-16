@@ -1,0 +1,246 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Hardened Global Helpers
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'cuongtq.ds@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    function isValidCampaignId(id) {
+      return id is string && id.size() <= 32 && id in ['nebiolina', 'general_d2', 'general'];
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidHash(val) {
+      return val is string && val.size() >= 1 && val.size() <= 64 && val.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEntriesList(entries) {
+      return entries is list &&
+        entries.size() >= 1 &&
+        entries.size() <= 150 &&
+        entries[0] is map &&
+        entries[0].keys().hasAll(['k', 'r', 's', 'o', 'v']) &&
+        entries[0].keys().hasOnly(['k', 'r', 's', 'o', 'v']) &&
+        entries[0].k is string && entries[0].k.size() >= 1 && entries[0].k.size() <= 160 &&
+        entries[0].r is int && entries[0].r >= 1 && entries[0].r <= 500 &&
+        entries[0].s is number &&
+        entries[0].o is number &&
+        entries[0].v is number;
+    }
+
+    function isValidCampaignBaseline(data) {
+      return data.keys().hasAll([
+          'campaignId',
+          'baselinePeriod',
+          'baselineDate',
+          'baselineHash',
+          'baselineEntries',
+          'latestPeriod',
+          'latestDate',
+          'latestHash',
+          'latestEntries',
+          'snapshotCount',
+          'createdAt',
+          'updatedAt',
+          'updatedByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'campaignId',
+          'baselinePeriod',
+          'baselineDate',
+          'baselineHash',
+          'baselineEntries',
+          'latestPeriod',
+          'latestDate',
+          'latestHash',
+          'latestEntries',
+          'snapshotCount',
+          'createdAt',
+          'updatedAt',
+          'updatedByUid'
+        ]) &&
+        isValidCampaignId(data.campaignId) &&
+        data.baselinePeriod is string && data.baselinePeriod.size() >= 1 && data.baselinePeriod.size() <= 160 &&
+        isValidDateString(data.baselineDate) &&
+        isValidHash(data.baselineHash) &&
+        isValidEntriesList(data.baselineEntries) &&
+        data.latestPeriod is string && data.latestPeriod.size() >= 1 && data.latestPeriod.size() <= 160 &&
+        isValidDateString(data.latestDate) &&
+        isValidHash(data.latestHash) &&
+        isValidEntriesList(data.latestEntries) &&
+        data.snapshotCount is int && data.snapshotCount >= 1 && data.snapshotCount <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid;
+    }
+
+    function isValidRankingSnapshot(data) {
+      return data.keys().hasAll([
+          'campaignId',
+          'snapshotDate',
+          'periodLabel',
+          'dataHash',
+          'entries',
+          'createdAt',
+          'createdByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'campaignId',
+          'snapshotDate',
+          'periodLabel',
+          'dataHash',
+          'entries',
+          'createdAt',
+          'createdByUid'
+        ]) &&
+        isValidCampaignId(data.campaignId) &&
+        isValidDateString(data.snapshotDate) &&
+        data.periodLabel is string && data.periodLabel.size() >= 1 && data.periodLabel.size() <= 160 &&
+        isValidHash(data.dataHash) &&
+        isValidEntriesList(data.entries) &&
+        data.createdAt is timestamp &&
+        isValidId(data.createdByUid) &&
+        data.createdByUid == request.auth.uid;
+    }
+
+    // =========================================================================
+    // Collection: /admins/{uid}
+    // =========================================================================
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isBootstrappedAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // =========================================================================
+    // Collection: /campaign_baselines/{campaignId}
+    // =========================================================================
+    match /campaign_baselines/{campaignId} {
+      // Public read scoped strictly to valid campaign IDs (contains zero PII)
+      allow get: if isValidId(campaignId) && isValidCampaignId(campaignId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidId(campaignId) &&
+        isValidCampaignId(campaignId) &&
+        isValidCampaignBaseline(incoming()) &&
+        incoming().campaignId == campaignId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(campaignId) &&
+        isValidCampaignId(campaignId) &&
+        isValidCampaignBaseline(incoming()) &&
+        incoming().campaignId == existing().campaignId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() && (
+          // Action 1: Rotate baseline & update latest snapshot (auto-detected change or manual lock)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'baselinePeriod',
+            'baselineDate',
+            'baselineHash',
+            'baselineEntries',
+            'latestPeriod',
+            'latestDate',
+            'latestHash',
+            'latestEntries',
+            'snapshotCount',
+            'updatedAt',
+            'updatedByUid'
+          ]) ||
+          // Action 2: Refresh latest snapshot only (same-day refresh without rotating baseline)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'latestPeriod',
+            'latestDate',
+            'latestHash',
+            'latestEntries',
+            'updatedAt',
+            'updatedByUid'
+          ])
+        );
+
+      allow delete: if isSignedIn() && isValidId(campaignId) && isValidCampaignId(campaignId) && isAdmin();
+
+      // =======================================================================
+      // Subcollection: /campaign_baselines/{campaignId}/snapshots/{snapshotId}
+      // =======================================================================
+      match /snapshots/{snapshotId} {
+        // Master Gate: verify parent campaign exists
+        allow get: if isValidId(campaignId) &&
+          isValidCampaignId(campaignId) &&
+          isValidId(snapshotId) &&
+          exists(/databases/$(database)/documents/campaign_baselines/$(campaignId));
+
+        // Secure list query without get()/exists() cost explosion
+        allow list: if isValidId(campaignId) &&
+          isValidCampaignId(campaignId) &&
+          resource.data.campaignId == campaignId;
+
+        allow create: if isSignedIn() &&
+          isValidId(campaignId) &&
+          isValidCampaignId(campaignId) &&
+          isValidId(snapshotId) &&
+          isValidRankingSnapshot(incoming()) &&
+          incoming().campaignId == campaignId &&
+          incoming().createdAt == request.time &&
+          isAdmin() &&
+          (
+            exists(/databases/$(database)/documents/campaign_baselines/$(campaignId)) ||
+            existsAfter(/databases/$(database)/documents/campaign_baselines/$(campaignId))
+          );
+
+        // Immutable historical snapshots
+        allow update: if false;
+
+        allow delete: if isSignedIn() &&
+          isValidId(campaignId) &&
+          isValidCampaignId(campaignId) &&
+          isValidId(snapshotId) &&
+          isAdmin();
+      }
+    }
+  }
+}
