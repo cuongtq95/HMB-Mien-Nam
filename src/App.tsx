@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Eye, EyeOff } from 'lucide-react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import { SalesRep, NebiolinaRep, CampaignType } from './types';
+import { CAMPAIGN_CONFIG } from './config/campaigns';
 import { INITIAL_SALES_DATA } from './data/initialData';
 import {
   GiftInventoryItem,
@@ -16,20 +17,15 @@ import {
   fetchLiveThiDuaD2Data,
   fetchLiveNebiolinaData,
 } from './services/googleSheetSync';
-import { auth, googleProvider, isAdminUser } from './firebase';
 import {
   CampaignBaselineDoc,
   HistoricalSnapshotItem,
-  fetchCampaignBaseline,
-  fetchCampaignSnapshots,
-  autoSyncCampaignBaseline,
-  lockCurrentBaselineManually,
   buildCompactEntriesFromSalesReps,
   buildCompactEntriesFromNebiolinaReps,
   applyCompactBaselineToSalesReps,
   applyCompactBaselineToNebiolinaReps,
   formatVietnamDateDisplay,
-} from './services/rankingHistoryService';
+} from './utils/rankingHistoryHelpers';
 import { INITIAL_NEBIOLINA_DATA } from './data/nebiolinaData';
 import { Header } from './components/Header';
 import { CampaignSwitcher, MobileCampaignBottomBar } from './components/CampaignSwitcher';
@@ -96,6 +92,60 @@ const INVENTORY_D2_STORAGE_KEY = 'hmb_gift_inventory_d2_data_v2';
 const NEBIOLINA_STORAGE_KEY = 'hmb_nebiolina_competition_data_v2';
 const LAST_SYNC_TIME_KEY = 'hmb_last_sync_time_v1';
 
+const safeGetStorage = (key: string): string | null => {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+};
+
+const safeSetStorage = (key: string, value: string): void => {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(key, value);
+    }
+  } catch (err) {
+    console.warn(`Unable to write localStorage key "${key}":`, err);
+  }
+};
+
+const safeRemoveStorage = (key: string): void => {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(key);
+    }
+  } catch (err) {
+    console.warn(`Unable to remove localStorage key "${key}":`, err);
+  }
+};
+
+const checkIsAdminUser = (user: User | null): boolean => {
+  if (!user || !user.emailVerified || !user.email) return false;
+  return user.email.trim().toLowerCase() === 'cuongtq.ds@gmail.com';
+};
+
+let firebaseBundlePromise: Promise<{
+  firebaseAuth: typeof import('firebase/auth');
+  firebaseApp: typeof import('./firebase');
+  historyService: typeof import('./services/rankingHistoryService');
+}> | null = null;
+
+const loadFirebaseBundle = () => {
+  if (!firebaseBundlePromise) {
+    firebaseBundlePromise = Promise.all([
+      import('firebase/auth'),
+      import('./firebase'),
+      import('./services/rankingHistoryService'),
+    ]).then(([firebaseAuth, firebaseApp, historyService]) => ({
+      firebaseAuth,
+      firebaseApp,
+      historyService,
+    }));
+  }
+  return firebaseBundlePromise;
+};
+
 const hasCachedDataForCampaign = (campaign: CampaignType): boolean => {
   try {
     const key =
@@ -104,7 +154,7 @@ const hasCachedDataForCampaign = (campaign: CampaignType): boolean => {
         : campaign === 'general_d2'
         ? LOCAL_STORAGE_D2_KEY
         : LOCAL_STORAGE_KEY;
-    const raw = localStorage.getItem(key);
+    const raw = safeGetStorage(key);
     if (!raw) return false;
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) && parsed.length > 0;
@@ -134,9 +184,9 @@ const useIsDesktop = (): boolean => {
 const SectionLoadingFallback: React.FC<{ label?: string }> = ({
   label = 'Đang tải phân tích...',
 }) => (
-  <div className="bg-white rounded-xl border border-slate-200 p-6 flex items-center justify-center gap-2.5 min-h-[220px] animate-pulse">
-    <div className="w-5 h-5 rounded-full border-2 border-red-600 border-t-transparent animate-spin" />
-    <span className="text-xs font-semibold text-slate-500">{label}</span>
+  <div className="bg-white rounded-2xl border border-slate-200 p-6 flex items-center justify-center gap-2.5 min-h-[220px]">
+    <div className="w-5 h-5 rounded-full border-2 border-red-700 border-t-transparent animate-spin" />
+    <span className="text-xs font-semibold text-slate-600">{label}</span>
   </div>
 );
 
@@ -294,7 +344,7 @@ export default function App() {
   });
 
   const [isPrivateMode, setIsPrivateMode] = useState<boolean>(() => {
-    return localStorage.getItem(PRIVACY_STORAGE_KEY) === 'true';
+    return safeGetStorage(PRIVACY_STORAGE_KEY) === 'true';
   });
 
   const [isRulesOpen, setIsRulesOpen] = useState<boolean>(false);
@@ -311,19 +361,19 @@ export default function App() {
   const [compareRepBId, setCompareRepBId] = useState<string>('');
 
   const [updatePeriod, setUpdatePeriod] = useState<string>(() => {
-    return localStorage.getItem('hmb_update_period') || 'Từ ngày: 01-01-2026 đến ngày 19-08-2026';
+    return safeGetStorage('hmb_update_period') || 'Từ ngày: 01-01-2026 đến ngày 19-08-2026';
   });
 
   const [d2UpdatePeriod, setD2UpdatePeriod] = useState<string>(() => {
-    return localStorage.getItem('hmb_d2_update_period') || 'Từ ngày: 01-11-2026 đến ngày 31-12-2026';
+    return safeGetStorage('hmb_d2_update_period') || CAMPAIGN_CONFIG.general_d2.officialDefaultPeriodText;
   });
 
   const [nebiolinaPeriod, setNebiolinaPeriod] = useState<string>(() => {
-    return localStorage.getItem('hmb_nebiolina_period') || 'Chương trình thi đua mở mới Nebiolina (T10-T11/2026)';
+    return safeGetStorage('hmb_nebiolina_period') || 'Chương trình thi đua mở mới Nebiolina (T10-T11/2026)';
   });
 
   const [nebiolinaL1DateRange, setNebiolinaL1DateRange] = useState<string>(() => {
-    return localStorage.getItem('hmb_nebiolina_l1') || 'Từ ngày: 01-10-2026 đến ngày 26-10-2026';
+    return safeGetStorage('hmb_nebiolina_l1') || 'Từ ngày: 01-10-2026 đến ngày 26-10-2026';
   });
 
   const isDesktop = useIsDesktop();
@@ -342,7 +392,7 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(() => {
     try {
-      const saved = localStorage.getItem(LAST_SYNC_TIME_KEY);
+      const saved = safeGetStorage(LAST_SYNC_TIME_KEY);
       if (saved) {
         const d = new Date(saved);
         if (!Number.isNaN(d.getTime())) return d;
@@ -356,11 +406,11 @@ export default function App() {
 
   // Track initial load sync & one-time toast so background refresh runs once per page load
   const dataSignatureRef = useRef({
-    thiDua: localStorage.getItem(LOCAL_STORAGE_KEY) || '',
-    thiDuaD2: localStorage.getItem(LOCAL_STORAGE_D2_KEY) || '',
-    nebiolina: localStorage.getItem(NEBIOLINA_STORAGE_KEY) || '',
-    gifts: localStorage.getItem(INVENTORY_STORAGE_KEY) || '',
-    giftsD2: localStorage.getItem(INVENTORY_D2_STORAGE_KEY) || '',
+    thiDua: safeGetStorage(LOCAL_STORAGE_KEY) || '',
+    thiDuaD2: safeGetStorage(LOCAL_STORAGE_D2_KEY) || '',
+    nebiolina: safeGetStorage(NEBIOLINA_STORAGE_KEY) || '',
+    gifts: safeGetStorage(INVENTORY_STORAGE_KEY) || '',
+    giftsD2: safeGetStorage(INVENTORY_D2_STORAGE_KEY) || '',
   });
   const hasShownInitialSwrToastRef = useRef<boolean>(false);
   const hasRunInitialSyncRef = useRef<boolean>(false);
@@ -375,9 +425,9 @@ export default function App() {
     nebiolinaL1DateRangeRef.current = nebiolinaL1DateRange;
   }, [nebiolinaL1DateRange]);
 
-  // Firebase Auth & Firestore Ranking History state
+  // Firebase Auth & Firestore Ranking History state (lazy-loaded after initial paint)
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const isAdmin = isAdminUser(firebaseUser);
+  const isAdmin = checkIsAdminUser(firebaseUser);
   const [nebBaselineDoc, setNebBaselineDoc] = useState<CampaignBaselineDoc | null>(null);
   const [d2BaselineDoc, setD2BaselineDoc] = useState<CampaignBaselineDoc | null>(null);
   const [nebSnapshots, setNebSnapshots] = useState<HistoricalSnapshotItem[]>([]);
@@ -389,12 +439,27 @@ export default function App() {
   const [onlyMoversNeb, setOnlyMoversNeb] = useState<boolean>(false);
   const [onlyMoversD2, setOnlyMoversD2] = useState<boolean>(false);
 
-  // Listen for Firebase Auth state
+  // Listen for Firebase Auth state (deferred dynamic import to keep initial JS lightweight)
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-    });
-    return () => unsubscribe();
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+    const timer = window.setTimeout(() => {
+      loadFirebaseBundle()
+        .then(({ firebaseAuth, firebaseApp }) => {
+          if (!active) return;
+          unsubscribe = firebaseAuth.onAuthStateChanged(firebaseApp.auth, (user) => {
+            if (active) setFirebaseUser(user);
+          });
+        })
+        .catch((err) => {
+          console.warn('Could not initialize lazy Firebase auth:', err);
+        });
+    }, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      if (unsubscribe) unsubscribe();
+    };
   }, []);
 
   // Sync with browser history and URL navigation
@@ -421,7 +486,8 @@ export default function App() {
   const handleChangeCampaign = (newCampaign: CampaignType) => {
     setActiveCampaign(newCampaign);
     if (typeof window !== 'undefined' && window.scrollY > 120) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
     }
     try {
       if (newCampaign === 'nebiolina') {
@@ -454,10 +520,6 @@ export default function App() {
         liveNebiolina,
         liveThiDuaD2,
         liveGiftsD2,
-        fbNebBaseline,
-        fbD2Baseline,
-        fbNebSnapshots,
-        fbD2Snapshots,
       ] = await Promise.all([
         fetchLiveGiftInventory().catch((err) => {
           console.warn('Could not sync gifts:', err);
@@ -479,41 +541,18 @@ export default function App() {
           console.warn('Could not sync gifts D2:', err);
           return null;
         }),
-        fetchCampaignBaseline('nebiolina').catch((err) => {
-          console.warn('Could not load Firestore Nebiolina baseline:', err);
-          return null;
-        }),
-        fetchCampaignBaseline('general_d2').catch((err) => {
-          console.warn('Could not load Firestore D2 baseline:', err);
-          return null;
-        }),
-        fetchCampaignSnapshots('nebiolina').catch((err) => {
-          console.warn('Could not load Firestore Nebiolina snapshots:', err);
-          return [];
-        }),
-        fetchCampaignSnapshots('general_d2').catch((err) => {
-          console.warn('Could not load Firestore D2 snapshots:', err);
-          return [];
-        }),
       ]);
 
-      if (fbNebBaseline) setNebBaselineDoc(fbNebBaseline);
-      if (fbD2Baseline) setD2BaselineDoc(fbD2Baseline);
-      if (fbNebSnapshots) setNebSnapshots(fbNebSnapshots);
-      if (fbD2Snapshots) setD2Snapshots(fbD2Snapshots);
-
       let hasNewData = false;
-      let didDataChange = false;
       let autoSavedHistoryCount = 0;
 
       if (liveGifts && liveGifts.length > 0) {
         const serialized = JSON.stringify(liveGifts);
         if (serialized !== dataSignatureRef.current.gifts) {
           dataSignatureRef.current.gifts = serialized;
-          didDataChange = true;
         }
         setGiftInventory(liveGifts);
-        localStorage.setItem(INVENTORY_STORAGE_KEY, serialized);
+        safeSetStorage(INVENTORY_STORAGE_KEY, serialized);
         hasNewData = true;
       }
 
@@ -521,10 +560,9 @@ export default function App() {
         const serialized = JSON.stringify(liveGiftsD2);
         if (serialized !== dataSignatureRef.current.giftsD2) {
           dataSignatureRef.current.giftsD2 = serialized;
-          didDataChange = true;
         }
         setGiftInventoryD2(liveGiftsD2);
-        localStorage.setItem(INVENTORY_D2_STORAGE_KEY, serialized);
+        safeSetStorage(INVENTORY_D2_STORAGE_KEY, serialized);
         hasNewData = true;
       }
 
@@ -532,13 +570,12 @@ export default function App() {
         const serialized = JSON.stringify(liveThiDua.reps);
         if (serialized !== dataSignatureRef.current.thiDua) {
           dataSignatureRef.current.thiDua = serialized;
-          didDataChange = true;
         }
         setSalesReps(liveThiDua.reps);
-        localStorage.setItem(LOCAL_STORAGE_KEY, serialized);
+        safeSetStorage(LOCAL_STORAGE_KEY, serialized);
         if (liveThiDua.updatePeriod) {
           setUpdatePeriod(liveThiDua.updatePeriod);
-          localStorage.setItem('hmb_update_period', liveThiDua.updatePeriod);
+          safeSetStorage('hmb_update_period', liveThiDua.updatePeriod);
         }
         hasNewData = true;
       }
@@ -547,32 +584,12 @@ export default function App() {
         const serialized = JSON.stringify(liveThiDuaD2.reps);
         if (serialized !== dataSignatureRef.current.thiDuaD2) {
           dataSignatureRef.current.thiDuaD2 = serialized;
-          didDataChange = true;
         }
         setSalesRepsD2(liveThiDuaD2.reps);
-        localStorage.setItem(LOCAL_STORAGE_D2_KEY, serialized);
+        safeSetStorage(LOCAL_STORAGE_D2_KEY, serialized);
         if (liveThiDuaD2.updatePeriod) {
           setD2UpdatePeriod(liveThiDuaD2.updatePeriod);
-          localStorage.setItem('hmb_d2_update_period', liveThiDuaD2.updatePeriod);
-        }
-
-        // If verified Admin is signed in, automatically record/rotate D2 history in Firestore
-        if (isAdminUser(auth.currentUser)) {
-          try {
-            const syncRes = await autoSyncCampaignBaseline({
-              campaignId: 'general_d2',
-              currentEntries: buildCompactEntriesFromSalesReps(liveThiDuaD2.reps),
-              currentPeriod: liveThiDuaD2.updatePeriod || d2UpdatePeriodRef.current,
-            });
-            if (syncRes.doc) setD2BaselineDoc(syncRes.doc);
-            if (syncRes.action === 'initialized' || syncRes.action === 'rotated') {
-              autoSavedHistoryCount++;
-              const refreshed = await fetchCampaignSnapshots('general_d2').catch(() => []);
-              if (refreshed.length > 0) setD2Snapshots(refreshed);
-            }
-          } catch (err) {
-            console.warn('Could not auto-sync D2 history to Firestore:', err);
-          }
+          safeSetStorage('hmb_d2_update_period', liveThiDuaD2.updatePeriod);
         }
         hasNewData = true;
       }
@@ -581,48 +598,92 @@ export default function App() {
         const serialized = JSON.stringify(liveNebiolina.reps);
         if (serialized !== dataSignatureRef.current.nebiolina) {
           dataSignatureRef.current.nebiolina = serialized;
-          didDataChange = true;
         }
         setNebiolinaReps(liveNebiolina.reps);
-        localStorage.setItem(NEBIOLINA_STORAGE_KEY, serialized);
+        safeSetStorage(NEBIOLINA_STORAGE_KEY, serialized);
         if (liveNebiolina.period) {
           setNebiolinaPeriod(liveNebiolina.period);
-          localStorage.setItem('hmb_nebiolina_period', liveNebiolina.period);
+          safeSetStorage('hmb_nebiolina_period', liveNebiolina.period);
         }
         if (liveNebiolina.l1DateRange) {
           setNebiolinaL1DateRange(liveNebiolina.l1DateRange);
-          localStorage.setItem('hmb_nebiolina_l1', liveNebiolina.l1DateRange);
-        }
-
-        // If verified Admin is signed in, automatically record/rotate Nebiolina history in Firestore
-        if (isAdminUser(auth.currentUser)) {
-          try {
-            const syncRes = await autoSyncCampaignBaseline({
-              campaignId: 'nebiolina',
-              currentEntries: buildCompactEntriesFromNebiolinaReps(liveNebiolina.reps),
-              currentPeriod: liveNebiolina.l1DateRange || nebiolinaL1DateRangeRef.current,
-            });
-            if (syncRes.doc) setNebBaselineDoc(syncRes.doc);
-            if (syncRes.action === 'initialized' || syncRes.action === 'rotated') {
-              autoSavedHistoryCount++;
-              const refreshed = await fetchCampaignSnapshots('nebiolina').catch(() => []);
-              if (refreshed.length > 0) setNebSnapshots(refreshed);
-            }
-          } catch (err) {
-            console.warn('Could not auto-sync Nebiolina history to Firestore:', err);
-          }
+          safeSetStorage('hmb_nebiolina_l1', liveNebiolina.l1DateRange);
         }
         hasNewData = true;
+      }
+
+      // Lazy-load Firestore baselines/snapshots & optional Admin auto-sync without blocking main sheet rendering
+      try {
+        const { firebaseApp, historyService } = await loadFirebaseBundle();
+        const [fbNebBaseline, fbD2Baseline, fbNebSnapshots, fbD2Snapshots] = await Promise.all([
+          historyService.fetchCampaignBaseline('nebiolina').catch((err) => {
+            console.warn('Could not load Firestore Nebiolina baseline:', err);
+            return null;
+          }),
+          historyService.fetchCampaignBaseline('general_d2').catch((err) => {
+            console.warn('Could not load Firestore D2 baseline:', err);
+            return null;
+          }),
+          historyService.fetchCampaignSnapshots('nebiolina').catch((err) => {
+            console.warn('Could not load Firestore Nebiolina snapshots:', err);
+            return [];
+          }),
+          historyService.fetchCampaignSnapshots('general_d2').catch((err) => {
+            console.warn('Could not load Firestore D2 snapshots:', err);
+            return [];
+          }),
+        ]);
+
+        if (fbNebBaseline) setNebBaselineDoc(fbNebBaseline);
+        if (fbD2Baseline) setD2BaselineDoc(fbD2Baseline);
+        if (fbNebSnapshots) setNebSnapshots(fbNebSnapshots);
+        if (fbD2Snapshots) setD2Snapshots(fbD2Snapshots);
+
+        if (firebaseApp.isAdminUser(firebaseApp.auth.currentUser)) {
+          if (liveThiDuaD2 && liveThiDuaD2.reps.length > 0) {
+            try {
+              const syncRes = await historyService.autoSyncCampaignBaseline({
+                campaignId: 'general_d2',
+                currentEntries: buildCompactEntriesFromSalesReps(liveThiDuaD2.reps),
+                currentPeriod: liveThiDuaD2.updatePeriod || d2UpdatePeriodRef.current,
+              });
+              if (syncRes.doc) setD2BaselineDoc(syncRes.doc);
+              if (syncRes.action === 'initialized' || syncRes.action === 'rotated') {
+                autoSavedHistoryCount++;
+                const refreshed = await historyService.fetchCampaignSnapshots('general_d2').catch(() => []);
+                if (refreshed.length > 0) setD2Snapshots(refreshed);
+              }
+            } catch (err) {
+              console.warn('Could not auto-sync D2 history to Firestore:', err);
+            }
+          }
+
+          if (liveNebiolina && liveNebiolina.reps.length > 0) {
+            try {
+              const syncRes = await historyService.autoSyncCampaignBaseline({
+                campaignId: 'nebiolina',
+                currentEntries: buildCompactEntriesFromNebiolinaReps(liveNebiolina.reps),
+                currentPeriod: liveNebiolina.l1DateRange || nebiolinaL1DateRangeRef.current,
+              });
+              if (syncRes.doc) setNebBaselineDoc(syncRes.doc);
+              if (syncRes.action === 'initialized' || syncRes.action === 'rotated') {
+                autoSavedHistoryCount++;
+                const refreshed = await historyService.fetchCampaignSnapshots('nebiolina').catch(() => []);
+                if (refreshed.length > 0) setNebSnapshots(refreshed);
+              }
+            } catch (err) {
+              console.warn('Could not auto-sync Nebiolina history to Firestore:', err);
+            }
+          }
+        }
+      } catch (fbErr) {
+        console.warn('Could not load lazy Firebase history module:', fbErr);
       }
 
       if (hasNewData) {
         const now = new Date();
         setLastSyncTime(now);
-        try {
-          localStorage.setItem(LAST_SYNC_TIME_KEY, now.toISOString());
-        } catch {
-          // ignore storage quota errors
-        }
+        safeSetStorage(LAST_SYNC_TIME_KEY, now.toISOString());
       }
 
       if (autoSavedHistoryCount > 0) {
@@ -652,12 +713,13 @@ export default function App() {
 
   const handleAdminSignIn = useCallback(async () => {
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      if (isAdminUser(result.user)) {
+      const { firebaseAuth, firebaseApp } = await loadFirebaseBundle();
+      const result = await firebaseAuth.signInWithPopup(firebaseApp.auth, firebaseApp.googleProvider);
+      if (firebaseApp.isAdminUser(result.user)) {
         showToast('✅ Đã bật chế độ tự động lưu lịch sử (Firebase)!');
         handleSyncWithGoogleSheets(false);
       } else {
-        await signOut(auth);
+        await firebaseAuth.signOut(firebaseApp.auth);
         showToast('⚠️ Chỉ tài khoản quản trị (cuongtq.ds@gmail.com) mới có quyền lưu mốc lịch sử.');
       }
     } catch (err) {
@@ -667,7 +729,8 @@ export default function App() {
 
   const handleAdminSignOut = useCallback(async () => {
     try {
-      await signOut(auth);
+      const { firebaseAuth, firebaseApp } = await loadFirebaseBundle();
+      await firebaseAuth.signOut(firebaseApp.auth);
       showToast('Đã đăng xuất chế độ quản trị lịch sử.');
     } catch (err) {
       console.warn('Admin sign-out failed:', err);
@@ -676,14 +739,15 @@ export default function App() {
 
   const handleLockBaseline = useCallback(
     async (campaignId: 'nebiolina' | 'general_d2') => {
-      if (!isAdminUser(auth.currentUser)) {
-        showToast('⚠️ Vui lòng đăng nhập tài khoản quản trị để chốt mốc.');
-        return;
-      }
       setIsLockingBaseline(true);
       try {
+        const { firebaseApp, historyService } = await loadFirebaseBundle();
+        if (!firebaseApp.isAdminUser(firebaseApp.auth.currentUser)) {
+          showToast('⚠️ Vui lòng đăng nhập tài khoản quản trị để chốt mốc.');
+          return;
+        }
         if (campaignId === 'nebiolina') {
-          const updated = await lockCurrentBaselineManually({
+          const updated = await historyService.lockCurrentBaselineManually({
             campaignId: 'nebiolina',
             currentEntries: buildCompactEntriesFromNebiolinaReps(nebiolinaReps),
             currentPeriod: nebiolinaL1DateRange,
@@ -691,12 +755,12 @@ export default function App() {
           if (updated) {
             setNebBaselineDoc(updated);
             setSelectedNebSnapshotId('auto');
-            const refreshed = await fetchCampaignSnapshots('nebiolina').catch(() => []);
+            const refreshed = await historyService.fetchCampaignSnapshots('nebiolina').catch(() => []);
             setNebSnapshots(refreshed);
             showToast('✅ Đã chốt mốc so sánh Nebiolina mới trên Firebase!');
           }
         } else {
-          const updated = await lockCurrentBaselineManually({
+          const updated = await historyService.lockCurrentBaselineManually({
             campaignId: 'general_d2',
             currentEntries: buildCompactEntriesFromSalesReps(salesRepsD2),
             currentPeriod: d2UpdatePeriod,
@@ -704,7 +768,7 @@ export default function App() {
           if (updated) {
             setD2BaselineDoc(updated);
             setSelectedD2SnapshotId('auto');
-            const refreshed = await fetchCampaignSnapshots('general_d2').catch(() => []);
+            const refreshed = await historyService.fetchCampaignSnapshots('general_d2').catch(() => []);
             setD2Snapshots(refreshed);
             showToast('✅ Đã chốt mốc so sánh Mở Mới Đợt 2 trên Firebase!');
           }
@@ -793,36 +857,24 @@ export default function App() {
 
   // Save salesReps to local storage
   useEffect(() => {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(salesReps));
-    } catch (e) {
-      console.error('Failed to save to local storage', e);
-    }
+    safeSetStorage(LOCAL_STORAGE_KEY, JSON.stringify(salesReps));
   }, [salesReps]);
 
   // Save salesRepsD2 to local storage
   useEffect(() => {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_D2_KEY, JSON.stringify(salesRepsD2));
-    } catch (e) {
-      console.error('Failed to save D2 to local storage', e);
-    }
+    safeSetStorage(LOCAL_STORAGE_D2_KEY, JSON.stringify(salesRepsD2));
   }, [salesRepsD2]);
 
   // Save nebiolinaReps to local storage
   useEffect(() => {
-    try {
-      localStorage.setItem(NEBIOLINA_STORAGE_KEY, JSON.stringify(nebiolinaReps));
-    } catch (e) {
-      console.error('Failed to save nebiolina to local storage', e);
-    }
+    safeSetStorage(NEBIOLINA_STORAGE_KEY, JSON.stringify(nebiolinaReps));
   }, [nebiolinaReps]);
 
   // Save privacy state
   const handleTogglePrivateMode = () => {
     setIsPrivateMode((prev) => {
       const next = !prev;
-      localStorage.setItem(PRIVACY_STORAGE_KEY, String(next));
+      safeSetStorage(PRIVACY_STORAGE_KEY, String(next));
       return next;
     });
   };
@@ -910,7 +962,7 @@ export default function App() {
   };
 
   const handleResetNebiolinaData = () => {
-    localStorage.removeItem(NEBIOLINA_STORAGE_KEY);
+    safeRemoveStorage(NEBIOLINA_STORAGE_KEY);
     setNebiolinaReps(INITIAL_NEBIOLINA_DATA);
     handleSyncWithGoogleSheets(true);
     showToast('✅ Đã đồng bộ lại dữ liệu gốc thi đua Nebiolina từ Google Sheet');
@@ -1104,7 +1156,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-8">
         <AnimatePresence mode="wait">
           {isInitialLoading ? (
             /* SKELETON LOADING VIEW WHILE FETCHING GOOGLE SHEETS DATA */
@@ -1115,19 +1167,19 @@ export default function App() {
                 isNebiolina
                   ? 'Đang đồng bộ dữ liệu thi đua Nebiolina mới nhất từ Google Sheets...'
                   : isD2
-                  ? 'Đang đồng bộ dữ liệu Mở Mới Đợt 2 (1/11–31/12) từ Google Sheets...'
-                  : 'Đang đồng bộ dữ liệu thi đua HMB T8-T10 từ Google Sheets...'
+                  ? `Đang đồng bộ dữ liệu Mở Mới Đợt 2 (${CAMPAIGN_CONFIG.general_d2.officialShortRange}) từ Google Sheets...`
+                  : 'Đang đồng bộ dữ liệu thi đua HMB T8–T10 từ Google Sheets...'
               }
             />
           ) : isNebiolina ? (
             /* NEBIOLINA CAMPAIGN VIEW */
             <motion.div
               key="nebiolina-campaign"
-              initial={{ opacity: 0, y: 10, scale: 0.995 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.995 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="space-y-3.5 sm:space-y-6"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="space-y-4 sm:space-y-8"
             >
               {/* Rule Banner & Team Trade Highlights */}
               <NebiolinaRulesBanner
@@ -1171,11 +1223,11 @@ export default function App() {
             /* PHASE 2 (01/11 - 31/12) CAMPAIGN VIEW */
             <motion.div
               key="general-d2-campaign"
-              initial={{ opacity: 0, y: 10, scale: 0.995 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.995 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="space-y-3.5 sm:space-y-6"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="space-y-4 sm:space-y-8"
             >
               {/* Official Program Banner for Top Mở Mới Miền Nam - Đợt 2 */}
               <D2RulesBanner
@@ -1193,7 +1245,7 @@ export default function App() {
               <StatsOverview
                 salesReps={effectiveSalesRepsD2}
                 isPrivateMode={isPrivateMode}
-                periodBadge="Đợt 2 · T11–T12"
+                periodBadge={CAMPAIGN_CONFIG.general_d2.officialMonthBadge}
                 isD2={true}
               />
 
@@ -1240,17 +1292,17 @@ export default function App() {
             /* GENERAL HMB COMPETITION VIEW (T8-T10) */
             <motion.div
               key="general-campaign"
-              initial={{ opacity: 0, y: 10, scale: 0.995 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.995 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="space-y-3.5 sm:space-y-6"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="space-y-4 sm:space-y-8"
             >
               {/* Key Metrics Stats Grid */}
               <StatsOverview
                 salesReps={salesReps}
                 isPrivateMode={isPrivateMode}
-                periodBadge="T8-T10"
+                periodBadge={CAMPAIGN_CONFIG.general.officialMonthBadge}
               />
 
               {/* Top 5 Vinh Danh Card (Lazy-loaded with confetti) */}
@@ -1294,23 +1346,23 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-slate-200 pt-3 pb-16 md:py-4 mt-4 sm:mt-8 text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3">
+      <footer className="bg-white border-t border-slate-200 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:py-5 mt-6 sm:mt-8 text-xs text-slate-600">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
             <Logo size="sm" variant="imageOnly" />
-            <span className="font-bold text-slate-800">HMB Miền Nam</span>
-            <span className="text-slate-300">•</span>
+            <span className="font-bold text-slate-900">HMB Miền Nam</span>
+            <span className="text-slate-500" aria-hidden="true">·</span>
             <span>Chỉ lưu hành nội bộ</span>
           </div>
-          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3 text-xs text-slate-600">
             <button
               id="btn-toggle-private"
               type="button"
               onClick={handleTogglePrivateMode}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold border transition-all cursor-pointer active:scale-95 ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold border transition-colors cursor-pointer active:scale-95 ${
                 isPrivateMode
-                  ? 'bg-amber-100 text-amber-950 border-amber-300 shadow-2xs'
-                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                  ? 'bg-amber-100 text-amber-950 border-amber-300'
+                  : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-300'
               }`}
               title={
                 isPrivateMode
@@ -1321,23 +1373,23 @@ export default function App() {
             >
               {isPrivateMode ? (
                 <>
-                  <EyeOff className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                  <EyeOff className="w-3.5 h-3.5 text-amber-800 shrink-0" />
                   <span>Đang ẩn doanh số</span>
                 </>
               ) : (
                 <>
-                  <Eye className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <Eye className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                   <span>Bảo mật (Ẩn doanh số)</span>
                 </>
               )}
             </button>
-            <span className="text-slate-300">•</span>
+            <span className="text-slate-500" aria-hidden="true">·</span>
             <span className="font-semibold text-slate-700">
               Thực hiện:{' '}
               <button
                 type="button"
                 onClick={() => setIsHistoryPanelOpen((prev) => !prev)}
-                className="font-semibold text-slate-700 hover:text-slate-950 hover:underline underline-offset-2 transition-colors cursor-pointer"
+                className="font-bold text-slate-900 hover:underline underline-offset-2 transition-colors cursor-pointer"
                 title="Mở bảng theo dõi biến động & quản trị mốc lịch sử"
               >
                 Trịnh Quang Cường
@@ -1358,7 +1410,11 @@ export default function App() {
             isPrivateMode={isPrivateMode}
             giftInventory={activeGiftInventory}
             lastSyncTime={lastSyncTime}
-            campaignLabel={isD2 ? 'Đợt 2: 01/11 – 31/12' : 'T8 - T10'}
+            campaignLabel={
+              isD2
+                ? CAMPAIGN_CONFIG.general_d2.giftModalLabel
+                : CAMPAIGN_CONFIG.general.giftModalLabel
+            }
           />
         )}
 
@@ -1494,14 +1550,15 @@ export default function App() {
       {/* Floating Sync Notification Toast */}
       {syncToastMessage && (
         <div 
-          className="fixed bottom-18 md:bottom-5 right-3 left-3 sm:left-auto sm:right-5 z-50 bg-slate-900/90 backdrop-blur-sm text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700/60 flex items-center justify-between gap-3 text-xs font-semibold animate-in fade-in slide-in-from-bottom-3 duration-300"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 right-3 left-3 sm:left-auto sm:right-5 z-50 bg-slate-900/95 backdrop-blur-sm text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700/60 flex items-center justify-between gap-3 text-xs font-semibold animate-in fade-in slide-in-from-bottom-3 duration-300"
           role="status"
           aria-live="polite"
         >
-          <span>{syncToastMessage}</span>
+          <span className="break-words">{syncToastMessage}</span>
           <button
+            type="button"
             onClick={() => setSyncToastMessage(null)}
-            className="text-slate-400 hover:text-white transition-colors cursor-pointer text-sm p-0.5"
+            className="text-slate-200 hover:text-white transition-colors cursor-pointer text-sm min-w-[36px] min-h-[36px] flex items-center justify-center shrink-0"
             aria-label="Đóng thông báo"
           >
             ✕

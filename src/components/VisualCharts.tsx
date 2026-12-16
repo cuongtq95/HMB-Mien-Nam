@@ -39,7 +39,7 @@ type ChartTab = 'topScores' | 'targetProgress' | 'skuBreakdown' | 'compare';
 const renderInsideSegmentLabel = (decimals = 0) => (props: any) => {
   const { x, y, width, height, value } = props;
   const num = Number(value);
-  if (!num || num <= 0 || height < 18 || width < 20) return null;
+  if (!num || num <= 0 || height < 20 || width < 24) return null;
   const formatted = decimals > 0 ? num.toFixed(decimals) : String(num);
   return (
     <text
@@ -48,7 +48,7 @@ const renderInsideSegmentLabel = (decimals = 0) => (props: any) => {
       fill="#FFFFFF"
       textAnchor="middle"
       dominantBaseline="central"
-      fontSize={10}
+      fontSize={12}
       fontWeight={700}
       className="tabular-nums pointer-events-none"
     >
@@ -69,7 +69,7 @@ const renderStackTopTotalLabel = (decimals = 0, suffix = '') => (props: any) => 
       y={y - 8}
       fill="#0F172A"
       textAnchor="middle"
-      fontSize={11}
+      fontSize={12}
       fontWeight={800}
       className="tabular-nums pointer-events-none"
     >
@@ -88,10 +88,10 @@ const renderGroupedBarTopLabel = (color: string, decimals = 0, hideZero = true) 
   return (
     <text
       x={x + width / 2}
-      y={y - 5}
+      y={y - 6}
       fill={color}
       textAnchor="middle"
-      fontSize={10}
+      fontSize={12}
       fontWeight={700}
       className="tabular-nums pointer-events-none"
     >
@@ -388,36 +388,40 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
     {
       id: 'compare',
       label: 'So Sánh 2 Nhân Sự',
-      subtitle: 'Đối chiếu trực tiếp A vs B',
+      subtitle: 'Đối chiếu trực tiếp A và B',
       icon: <ArrowRightLeft className="w-4 h-4 shrink-0" />,
     },
   ];
 
   return (
-    <div
-      className="bg-white rounded-xl shadow-xs border border-slate-200 p-5 sm:p-6"
+    <section
+      className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6"
       id="visual-charts-section"
+      aria-labelledby="visual-charts-title"
     >
       {/* Top Title Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 sm:pb-4 border-b border-slate-200">
         <div>
-          <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-red-600 shrink-0" />
-            <span>Biểu Đồ Trực Quan &amp; Phân Tích Chỉ Số Thi Đua</span>
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Chọn loại biểu đồ bên dưới để theo dõi Top điểm 3 tiêu chí, tiến độ target, cơ cấu SKU và đối chiếu nhân sự
+          <h2
+            id="visual-charts-title"
+            className="text-[17px] sm:text-2xl font-bold sm:font-extrabold text-slate-900 flex items-center gap-2 sm:gap-2.5 tracking-tight leading-snug"
+          >
+            <BarChart3 className="w-4 h-4 sm:w-5 sm:h-5 text-red-700 shrink-0" aria-hidden="true" />
+            <span>Biểu Đồ Phân Tích Chỉ Số Thi Đua</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 mt-0.5 sm:mt-1 leading-relaxed">
+            Theo dõi Top điểm 3 tiêu chí, tiến độ target, cơ cấu SKU và đối chiếu trực tiếp giữa 2 nhân sự.
           </p>
         </div>
 
-        <div className="text-xs text-slate-500 font-medium shrink-0">
-          Hiển thị: <strong className="text-slate-800">{salesReps.length} nhân sự</strong>
+        <div className="text-xs text-slate-600 font-medium shrink-0">
+          Hiển thị: <strong className="text-slate-900 font-bold tabular-nums">{salesReps.length} nhân sự</strong>
         </div>
       </div>
 
       {/* Dedicated Full-Width Chart Display Selector Bar */}
       <div
-        className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-1.5 p-1.5 bg-slate-100 rounded-xl border border-slate-200"
+        className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-2 p-1.5 bg-slate-100 rounded-xl border border-slate-200"
         role="tablist"
         aria-label="Lựa chọn biểu đồ hiển thị"
       >
@@ -430,26 +434,26 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-2.5 rounded-lg text-left transition-all flex items-center gap-2.5 cursor-pointer ${
+              className={`px-3 py-2.5 rounded-lg text-left transition-colors flex items-center gap-2.5 cursor-pointer ${
                 isActive
-                  ? 'bg-red-600 text-white shadow-sm'
-                  : 'bg-transparent text-slate-700 hover:bg-white/80 hover:text-slate-900'
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-transparent text-slate-800 hover:bg-white hover:text-slate-950'
               }`}
             >
               <span
                 className={`p-1.5 rounded-md shrink-0 ${
-                  isActive ? 'bg-white/20 text-white' : 'bg-white text-red-600 border border-slate-200'
+                  isActive ? 'bg-slate-800 text-white' : 'bg-white text-red-700 border border-slate-200'
                 }`}
               >
                 {tab.icon}
               </span>
               <span className="min-w-0">
-                <span className="block text-xs font-bold whitespace-nowrap truncate">
+                <span className="block text-xs font-bold whitespace-normal break-words leading-snug">
                   {tab.label}
                 </span>
                 <span
-                  className={`block text-[10px] truncate ${
-                    isActive ? 'text-red-100' : 'text-slate-500'
+                  className={`block text-xs whitespace-normal break-words leading-snug mt-0.5 ${
+                    isActive ? 'text-slate-200' : 'text-slate-600'
                   }`}
                 >
                   {tab.subtitle}
@@ -461,20 +465,20 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
       </div>
 
       {/* Chart Canvas Area */}
-      <div className="mt-5 min-h-[380px]">
+      <div className="mt-6 min-h-[380px]">
         {/* ======================================================== */}
         {/* 1. TOP SCORES STACKED BAR CHART                          */}
         {/* ======================================================== */}
         {activeTab === 'topScores' && (
           <div>
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-3">
-              <span className="flex items-center gap-1.5 text-slate-700 font-medium">
-                <Trophy className="w-4 h-4 text-red-600" />
+            <div className="flex items-center justify-between text-xs text-slate-600 mb-3">
+              <span className="flex items-center gap-1.5 text-slate-800 font-semibold">
+                <Trophy className="w-4 h-4 text-red-700" />
                 {isD2
                   ? 'Top 10 Nhân Viên Dẫn Đầu (Tổng điểm = Điểm Doanh số + Điểm Độ phủ + Điểm SKU)'
                   : 'Top 10 Nhân Viên Dẫn Đầu (TC1 Mở mới 60%, TC2 SKU 30%, TC3 Doanh số 10%)'}
               </span>
-              <span className="font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded text-[11px] tabular-nums">
+              <span className="font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md text-xs tabular-nums">
                 Đơn vị: Điểm thi đua
               </span>
             </div>
@@ -487,16 +491,16 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                   <XAxis
                     dataKey="fullName"
-                    tick={{ fontSize: 11, fill: '#1E293B', fontWeight: 600 }}
+                    tick={{ fontSize: 12, fill: '#0F172A', fontWeight: 600 }}
                     interval={0}
                     angle={-28}
                     textAnchor="end"
-                    height={92}
+                    height={96}
                     tickLine={false}
                     axisLine={{ stroke: '#CBD5E1' }}
                   />
                   <YAxis
-                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    tick={{ fontSize: 12, fill: '#475569' }}
                     domain={[0, (dataMax: number) => Number((dataMax * 1.16).toFixed(2)) || 1]}
                   />
                   <Tooltip
@@ -510,25 +514,25 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                 <div className="font-bold text-sm text-slate-900">
                                   {data.fullName}
                                 </div>
-                                <div className="text-[11px] text-slate-500">
+                                <div className="text-xs text-slate-500">
                                   {data.territory} • {data.region}
                                 </div>
                               </div>
-                              <span className="px-2 py-0.5 rounded-full text-xs font-black bg-red-600 text-white shadow-xs">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-black bg-red-700 text-white shadow-xs">
                                 Hạng #{data.currentRank}
                               </span>
                             </div>
 
                             <div className="bg-red-50 rounded-lg p-2.5 mb-2.5 border border-red-200">
                               <div className="flex items-center justify-between text-red-700 font-mono">
-                                <span className="text-[10px] uppercase font-bold text-red-900">
+                                <span className="text-xs uppercase font-bold text-red-900">
                                   Tổng Điểm Thi Đua:
                                 </span>
                                 <span className="text-base font-black">
                                   {data['Tổng Điểm'].toFixed(4)} đ
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between text-[11px] text-slate-600 mt-1">
+                              <div className="flex items-center justify-between text-xs text-slate-600 mt-1">
                                 <span>Doanh số thực tế:</span>
                                 <span className="font-mono font-bold text-slate-900">
                                   {formatVND(data.revenue, isPrivateMode)}
@@ -537,7 +541,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                             </div>
 
                             {isD2 ? (
-                              <div className="space-y-2 font-mono text-[11px]">
+                              <div className="space-y-2 font-mono text-xs">
                                 <div className="bg-emerald-50/70 p-2 rounded border border-emerald-200">
                                   <div className="flex justify-between text-slate-900 font-bold">
                                     <span>1. Điểm Doanh số (TC1):</span>
@@ -545,7 +549,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                       {Number(data[tc1Key] ?? 0).toFixed(4)} đ
                                     </span>
                                   </div>
-                                  <div className="text-[10px] text-slate-600 mt-0.5 flex justify-between">
+                                  <div className="text-xs text-slate-600 mt-0.5 flex justify-between">
                                     <span>DS MM / DS TP:</span>
                                     <span className="font-bold text-slate-800">
                                       {formatVND(data.revenueOpenNew, isPrivateMode)} /{' '}
@@ -561,7 +565,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                       {Number(data[tc2Key] ?? 0).toFixed(4)} đ
                                     </span>
                                   </div>
-                                  <div className="text-[10px] text-slate-600 mt-0.5 flex justify-between">
+                                  <div className="text-xs text-slate-600 mt-0.5 flex justify-between">
                                     <span>KH Mở mới / Target • Tái phủ:</span>
                                     <span className="font-bold text-slate-800">
                                       {data.openNew}/{data.targetTotal} • TP: {data.reCover}
@@ -576,7 +580,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                       {Number(data[tc3Key] ?? 0).toFixed(4)} đ
                                     </span>
                                   </div>
-                                  <div className="text-[10px] text-slate-600 mt-0.5 flex justify-between">
+                                  <div className="text-xs text-slate-600 mt-0.5 flex justify-between">
                                     <span>SKU MM / TP • TB/KH:</span>
                                     <span className="font-bold text-slate-800">
                                       {data.skuOpenNew}/{data.skuReCover} • {data.avgSkuPerShop} SKU/KH
@@ -585,7 +589,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                 </div>
                               </div>
                             ) : (
-                              <div className="space-y-2 font-mono text-[11px]">
+                              <div className="space-y-2 font-mono text-xs">
                                 <div className="bg-slate-50 p-2 rounded border border-slate-200">
                                   <div className="flex justify-between text-slate-900 font-bold">
                                     <span>TC1 (Mở mới 60%):</span>
@@ -593,7 +597,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                       {Number(data[tc1Key] ?? 0).toFixed(4)} đ
                                     </span>
                                   </div>
-                                  <div className="text-[10px] text-slate-600 mt-0.5 flex justify-between">
+                                  <div className="text-xs text-slate-600 mt-0.5 flex justify-between">
                                     <span>Thực hiện / Target:</span>
                                     <span className="font-bold text-slate-800">
                                       {data.openNew}/{data.targetTotal} điểm ({data.completionRate}%)
@@ -604,12 +608,12 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                 <div className="bg-slate-50 p-2 rounded border border-slate-200">
                                   <div className="flex justify-between text-slate-900 font-bold">
                                     <span>TC2 (Cơ cấu SKU 30%):</span>
-                                    <span className="text-amber-600">
+                                    <span className="text-amber-800">
                                       {Number(data[tc2Key] ?? 0).toFixed(4)} đ
                                     </span>
                                   </div>
-                                  <div className="text-[10px] text-slate-600 mt-1 pt-1 border-t border-slate-200">
-                                    <div className="text-slate-500 font-sans font-medium text-[9px] uppercase tracking-wider mb-1">
+                                  <div className="text-xs text-slate-600 mt-1 pt-1 border-t border-slate-200">
+                                    <div className="text-slate-500 font-sans font-medium text-xs uppercase tracking-wider mb-1">
                                       Chi tiết SKU phân bổ:
                                     </div>
                                     <div className="grid grid-cols-3 gap-1 text-center font-mono">
@@ -623,7 +627,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                         &gt;4 SKU: <strong>{data.skuGt4}</strong>
                                       </div>
                                     </div>
-                                    <div className="text-right text-[9px] text-slate-500 mt-1">
+                                    <div className="text-right text-xs text-slate-500 mt-1">
                                       Hệ số SKU: <strong>{data.heSoSKU}</strong>
                                     </div>
                                   </div>
@@ -636,7 +640,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                       {Number(data[tc3Key] ?? 0).toFixed(4)} đ
                                     </span>
                                   </div>
-                                  <div className="text-[10px] text-slate-600 mt-0.5 flex justify-between">
+                                  <div className="text-xs text-slate-600 mt-0.5 flex justify-between">
                                     <span>Tái phủ:</span>
                                     <span className="font-bold text-slate-800">
                                       {data.reCover} điểm
@@ -659,7 +663,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                   <Bar
                     dataKey={tc1Key}
                     stackId="score"
-                    fill={isD2 ? '#059669' : '#DC2626'}
+                    fill={isD2 ? '#047857' : '#B91C1C'}
                     maxBarSize={48}
                   >
                     <LabelList
@@ -670,7 +674,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                   <Bar
                     dataKey={tc2Key}
                     stackId="score"
-                    fill={isD2 ? '#DC2626' : '#EA580C'}
+                    fill={isD2 ? '#B91C1C' : '#C2410C'}
                     maxBarSize={48}
                   >
                     <LabelList
@@ -681,7 +685,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                   <Bar
                     dataKey={tc3Key}
                     stackId="score"
-                    fill={isD2 ? '#2563EB' : '#64748B'}
+                    fill={isD2 ? '#1D4ED8' : '#475569'}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={48}
                   >
@@ -716,12 +720,12 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
         {/* ======================================================== */}
         {activeTab === 'targetProgress' && (
           <div>
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-3">
-              <span className="flex items-center gap-1.5 text-slate-700 font-medium">
-                <Target className="w-4 h-4 text-red-600" />
+            <div className="flex items-center justify-between text-xs text-slate-600 mb-3">
+              <span className="flex items-center gap-1.5 text-slate-800 font-semibold">
+                <Target className="w-4 h-4 text-red-700" />
                 Tiến Độ Thực Hiện Mở Mới So Với Chỉ Tiêu Target (12 nhân sự dẫn đầu)
               </span>
-              <span className="font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded text-[11px] tabular-nums">
+              <span className="font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md text-xs tabular-nums">
                 Đơn vị: Số điểm bán
               </span>
             </div>
@@ -736,16 +740,16 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                   <XAxis
                     dataKey="fullName"
-                    tick={{ fontSize: 11, fill: '#1E293B', fontWeight: 600 }}
+                    tick={{ fontSize: 12, fill: '#0F172A', fontWeight: 600 }}
                     interval={0}
                     angle={-28}
                     textAnchor="end"
-                    height={92}
+                    height={96}
                     tickLine={false}
                     axisLine={{ stroke: '#CBD5E1' }}
                   />
                   <YAxis
-                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    tick={{ fontSize: 12, fill: '#475569' }}
                     domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.18) || 10]}
                   />
                   <Tooltip
@@ -757,11 +761,11 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                             <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-2.5">
                               <div>
                                 <div className="font-bold text-sm text-slate-900">{d.fullName}</div>
-                                <div className="text-[11px] text-slate-500">
+                                <div className="text-xs text-slate-500">
                                   {d.territory} • {d.region}
                                 </div>
                               </div>
-                              <span className="px-2 py-0.5 rounded-full text-xs font-black bg-red-600 text-white">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-black bg-red-700 text-white">
                                 Hạng #{d.currentRank}
                               </span>
                             </div>
@@ -779,14 +783,14 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                   style={{ width: `${Math.min(d.completionRate, 100)}%` }}
                                 />
                               </div>
-                              <div className="flex items-center justify-between text-[10px] text-slate-600">
+                              <div className="flex items-center justify-between text-xs text-slate-600">
                                 <span>Tiến độ hoàn thành:</span>
                                 <span className="font-bold text-slate-900">{d.completionRate}%</span>
                               </div>
                             </div>
 
-                            <div className="bg-slate-50 p-2 rounded border border-slate-200 mb-2.5 font-mono text-[11px]">
-                              <div className="text-[10px] text-slate-500 font-sans font-bold uppercase tracking-wider mb-1 flex justify-between">
+                            <div className="bg-slate-50 p-2 rounded border border-slate-200 mb-2.5 font-mono text-xs">
+                              <div className="text-xs text-slate-500 font-sans font-bold uppercase tracking-wider mb-1 flex justify-between">
                                 <span>Cơ cấu SKU:</span>
                                 <span>Tái phủ: {d['Tái Phủ']}</span>
                               </div>
@@ -814,7 +818,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                               )}
                             </div>
 
-                            <div className="space-y-1 font-mono text-[11px]">
+                            <div className="space-y-1 font-mono text-xs">
                               <div className="flex justify-between text-slate-600">
                                 <span>Doanh số:</span>
                                 <span className="font-bold text-slate-900">
@@ -882,17 +886,17 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
         {activeTab === 'skuBreakdown' && (
           <div className="space-y-5">
             {/* View switcher: By Rep Stacked Bar vs Overall Tiers Pie */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="text-xs text-slate-500 flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="text-xs text-slate-600 flex flex-wrap items-center gap-2">
                 <span>Chế độ xem SKU:</span>
-                <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                <div className="inline-flex flex-wrap bg-slate-100 p-0.5 rounded-lg border border-slate-200">
                   <button
                     type="button"
                     onClick={() => setSkuViewMode('byRep')}
-                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                    className={`min-h-[38px] px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                       skuViewMode === 'byRep'
-                        ? 'bg-red-600 text-white shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-red-700 text-white shadow-2xs'
+                        : 'text-slate-700 hover:text-slate-900'
                     }`}
                   >
                     Chi tiết theo Nhân viên
@@ -900,10 +904,10 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                   <button
                     type="button"
                     onClick={() => setSkuViewMode('pie')}
-                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                    className={`min-h-[38px] px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                       skuViewMode === 'pie'
-                        ? 'bg-red-600 text-white shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-red-700 text-white shadow-2xs'
+                        : 'text-slate-700 hover:text-slate-900'
                     }`}
                   >
                     Tỷ trọng tổng quan
@@ -939,16 +943,16 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                       <XAxis
                         dataKey="fullName"
-                        tick={{ fontSize: 11, fill: '#1E293B', fontWeight: 600 }}
+                        tick={{ fontSize: 12, fill: '#0F172A', fontWeight: 600 }}
                         interval={0}
                         angle={-28}
                         textAnchor="end"
-                        height={92}
+                        height={96}
                         tickLine={false}
                         axisLine={{ stroke: '#CBD5E1' }}
                       />
                       <YAxis
-                        tick={{ fontSize: 11, fill: '#64748B' }}
+                        tick={{ fontSize: 12, fill: '#475569' }}
                         domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.16) || 10]}
                       />
                       <Tooltip
@@ -962,11 +966,11 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                     <div className="font-bold text-sm text-slate-900">
                                       {d.fullName}
                                     </div>
-                                    <div className="text-[11px] text-slate-500">
+                                    <div className="text-xs text-slate-500">
                                       {d.territory} • {d.region}
                                     </div>
                                   </div>
-                                  <span className="px-2 py-0.5 rounded-full text-xs font-black bg-red-600 text-white">
+                                  <span className="px-2 py-0.5 rounded-full text-xs font-black bg-red-700 text-white">
                                     Hạng #{d.currentRank}
                                   </span>
                                 </div>
@@ -974,7 +978,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                 {isD2 ? (
                                   <>
                                     <div className="space-y-1.5 mb-3 font-mono">
-                                      <div className="text-[10px] text-slate-500 uppercase font-sans font-bold tracking-wider mb-1">
+                                      <div className="text-xs text-slate-500 uppercase font-sans font-bold tracking-wider mb-1">
                                         Chi tiết thành tích SKU:
                                       </div>
                                       <div className="flex items-center justify-between bg-red-50 px-2.5 py-1.5 rounded border border-red-200 text-red-700">
@@ -991,7 +995,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                       </div>
                                     </div>
 
-                                    <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-1 font-mono text-[11px]">
+                                    <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-1 font-mono text-xs">
                                       <div className="flex justify-between text-blue-700 font-bold">
                                         <span>SKU TB/KH • Điểm SKU (TC3):</span>
                                         <span>
@@ -1013,7 +1017,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                 ) : (
                                   <>
                                     <div className="space-y-1.5 mb-3 font-mono">
-                                      <div className="text-[10px] text-slate-500 uppercase font-sans font-bold tracking-wider mb-1">
+                                      <div className="text-xs text-slate-500 uppercase font-sans font-bold tracking-wider mb-1">
                                         Chi tiết thành tích SKU:
                                       </div>
                                       <div className="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded border border-slate-200 text-slate-700">
@@ -1036,7 +1040,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                       </div>
                                     </div>
 
-                                    <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-1 font-mono text-[11px]">
+                                    <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-1 font-mono text-xs">
                                       <div className="flex justify-between text-red-700 font-bold">
                                         <span>Hệ số SKU / Điểm TC2:</span>
                                         <span>
@@ -1155,7 +1159,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                   <span className="font-bold text-sm" style={{ color: data.color }}>
                                     {data.name}
                                   </span>
-                                  <span className="bg-slate-100 px-2 py-0.5 rounded text-[11px] text-slate-700 font-mono">
+                                  <span className="bg-slate-100 px-2 py-0.5 rounded text-xs text-slate-700 font-mono">
                                     {data.points}
                                   </span>
                                 </div>
@@ -1168,13 +1172,13 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                                 </div>
 
                                 <div className="space-y-1 border-t border-slate-200 pt-2">
-                                  <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                                  <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">
                                     Top nhân sự đạt nhiều nhất:
                                   </div>
                                   {data.topPerformers.map((p: any, idx: number) => (
                                     <div
                                       key={idx}
-                                      className="flex items-center justify-between bg-slate-50 px-2 py-1 rounded border border-slate-100 text-slate-700 font-mono text-[11px]"
+                                      className="flex items-center justify-between bg-slate-50 px-2 py-1 rounded border border-slate-100 text-slate-700 font-mono text-xs"
                                     >
                                       <span>
                                         #{p.rank} {p.name}
@@ -1196,12 +1200,12 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                 </div>
 
                 <div className="space-y-3">
-                  <h4 className="text-sm font-bold text-slate-900 mb-2 flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-red-600" />
+                  <h3 className="text-sm font-bold text-slate-900 mb-2 flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-red-700" />
                     {isD2
                       ? 'Phân Bổ SKU Mở Mới & Tái Phủ Toàn Vùng'
                       : 'Phân Bổ Cơ Cấu Thực Hiện SKU Toàn Vùng'}
-                  </h4>
+                  </h3>
                   {skuDistributionData.map((tier, idx) => (
                     <div
                       key={idx}
@@ -1214,7 +1218,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                         />
                         <div>
                           <div className="text-xs font-bold text-slate-800">{tier.name}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-xs text-slate-500">
                             {isD2 ? tier.points : `Quy đổi điểm thi đua: ${tier.points}`}
                           </div>
                         </div>
@@ -1223,7 +1227,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                         <div className="font-mono font-bold text-slate-900 text-sm">
                           {tier.value} {isD2 ? 'SKU' : 'điểm'}
                         </div>
-                        <div className="text-[11px] text-slate-500 font-semibold">
+                        <div className="text-xs text-slate-500 font-semibold">
                           {tier.percentage}% tổng số
                         </div>
                       </div>
@@ -1365,14 +1369,14 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3">
                     {/* Select A */}
                     <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-red-600 flex items-center gap-1.5 uppercase">
-                        <span className="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span>
+                      <label className="text-xs font-bold text-red-700 flex items-center gap-1.5 uppercase">
+                        <span className="w-2.5 h-2.5 rounded-full bg-red-700 inline-block"></span>
                         Nhân Viên A (Màu Đỏ):
                       </label>
                       <select
                         value={repA.id}
                         onChange={(e) => setInlineRepAId(e.target.value)}
-                        className="w-full bg-white border border-red-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 cursor-pointer"
+                        className="w-full bg-white border border-red-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-700/20 cursor-pointer"
                       >
                         {sortedReps.map((r) => (
                           <option key={`inline-a-${r.id}`} value={r.id}>
@@ -1400,8 +1404,8 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
 
                     {/* Select B */}
                     <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-blue-600 flex items-center gap-1.5 uppercase">
-                        <span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>
+                      <label className="text-xs font-bold text-blue-700 flex items-center gap-1.5 uppercase">
+                        <span className="w-2.5 h-2.5 rounded-full bg-blue-700 inline-block"></span>
                         Nhân Viên B (Màu Xanh):
                       </label>
                       <select
@@ -1423,12 +1427,12 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="bg-red-50/40 p-3.5 rounded-xl border border-red-200 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <span className="w-8 h-8 rounded-lg bg-red-600 text-white font-black text-xs flex items-center justify-center">
+                      <span className="w-8 h-8 rounded-lg bg-red-700 text-white font-black text-xs flex items-center justify-center shrink-0">
                         #{repA.currentRank}
                       </span>
                       <div>
                         <div className="font-bold text-slate-900 text-sm">{repA.name}</div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-xs text-slate-500">
                           {repA.territory} • {repA.region}
                         </div>
                       </div>
@@ -1437,7 +1441,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                       <div className="text-sm font-black font-mono text-red-700">
                         {repA.totalScore.toFixed(4)} đ
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-xs text-slate-500">
                         {repA.openNew}/{repA.targetTotal} Mở mới ({repACompletion}%)
                       </div>
                     </div>
@@ -1450,7 +1454,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                       </span>
                       <div>
                         <div className="font-bold text-slate-900 text-sm">{repB.name}</div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-xs text-slate-500">
                           {repB.territory} • {repB.region}
                         </div>
                       </div>
@@ -1459,7 +1463,7 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                       <div className="text-sm font-black font-mono text-blue-700">
                         {repB.totalScore.toFixed(4)} đ
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-xs text-slate-500">
                         {repB.openNew}/{repB.targetTotal} Mở mới ({repBCompletion}%)
                       </div>
                     </div>
@@ -1527,11 +1531,11 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                       <XAxis
                         dataKey="metric"
-                        tick={{ fontSize: 11, fill: '#1E293B', fontWeight: 600 }}
+                        tick={{ fontSize: 12, fill: '#0F172A', fontWeight: 600 }}
                         interval={0}
                       />
                       <YAxis
-                        tick={{ fontSize: 11, fill: '#64748B' }}
+                        tick={{ fontSize: 12, fill: '#475569' }}
                         domain={[
                           0,
                           (dataMax: number) =>
@@ -1563,25 +1567,25 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
                       <Bar
                         dataKey="repAValue"
                         name={repALabel}
-                        fill="#DC2626"
+                        fill="#B91C1C"
                         radius={[6, 6, 0, 0]}
                         maxBarSize={48}
                       >
                         <LabelList
                           dataKey="repAValue"
-                          content={renderGroupedBarTopLabel('#B91C1C', isScores ? 3 : 0, false)}
+                          content={renderGroupedBarTopLabel('#991B1B', isScores ? 3 : 0, false)}
                         />
                       </Bar>
                       <Bar
                         dataKey="repBValue"
                         name={repBLabel}
-                        fill="#2563EB"
+                        fill="#1D4ED8"
                         radius={[6, 6, 0, 0]}
                         maxBarSize={48}
                       >
                         <LabelList
                           dataKey="repBValue"
-                          content={renderGroupedBarTopLabel('#1D4ED8', isScores ? 3 : 0, false)}
+                          content={renderGroupedBarTopLabel('#1E40AF', isScores ? 3 : 0, false)}
                         />
                       </Bar>
                     </BarChart>
@@ -1591,6 +1595,6 @@ export const VisualCharts: React.FC<VisualChartsProps> = ({
             );
           })()}
       </div>
-    </div>
+    </section>
   );
 };

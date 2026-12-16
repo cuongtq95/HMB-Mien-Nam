@@ -1,25 +1,22 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { SalesRep } from '../types';
-import { formatVND } from '../utils/scoreCalculator';
+import { formatVND, formatScore } from '../utils/scoreCalculator';
 import {
   Search,
   Filter,
   ArrowUpDown,
-  Gift,
-  Eye,
   HelpCircle,
-  Sparkles,
   TrendingUp,
   TrendingDown,
   Minus,
   ChevronDown,
   ChevronUp,
   Target,
-  Layers,
-  DollarSign,
-  UserCheck,
   ArrowRightLeft,
   Share2,
+  CheckCircle2,
+  Clock,
+  Eye,
 } from 'lucide-react';
 
 interface LeaderboardTableProps {
@@ -58,7 +55,6 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
   onlyMovers = false,
   onClearOnlyMovers,
   onViewRep,
-  onCheckGifts,
   onOpenRules,
   onCompareRep,
   onShareRep,
@@ -76,9 +72,8 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     setActiveRepId(selectedRepId ?? null);
   }, [selectedRepId]);
 
-  // Region options
   const regions: { id: string; label: string; shortLabel?: string }[] = [
-    { id: 'ALL', label: 'Toàn Bộ' },
+    { id: 'ALL', label: 'Toàn bộ' },
     { id: 'Hồ Chí Minh 1', label: 'TP.HCM 1' },
     { id: 'Hồ Chí Minh 2', label: 'TP.HCM 2' },
     { id: 'Miền Trung', label: 'Miền Trung' },
@@ -86,11 +81,10 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     { id: 'Nam Miền Trung Tây Nguyên', label: 'Nam MT & Tây Nguyên', shortLabel: 'Nam MT & TN' },
   ];
 
-  // Filtering & Sorting
+  // Filtering & Sorting (strictly unchanged business logic)
   const filteredData = useMemo(() => {
     let result = [...salesReps];
 
-    // Search filter
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       result = result.filter(
@@ -101,12 +95,10 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
       );
     }
 
-    // Region filter
     if (selectedRegion !== 'ALL') {
       result = result.filter((r) => r.region === selectedRegion);
     }
 
-    // Status filter
     if (selectedStatus === 'ACTIVE') {
       result = result.filter((r) => r.totalScore > 0 || r.revenue > 0);
     } else if (selectedStatus === 'ZERO') {
@@ -123,10 +115,9 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
       );
     }
 
-    // Sorting
     result.sort((a, b) => {
-      let valA: any = a[sortField];
-      let valB: any = b[sortField];
+      const valA: any = a[sortField];
+      const valB: any = b[sortField];
 
       if (typeof valA === 'string') {
         return sortAsc
@@ -160,41 +151,53 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
   const getRankBadge = (rank: number) => {
     if (rank === 1) {
       return (
-        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-100 border border-amber-300 shadow-2xs text-base leading-none" title="Hạng 1 - Quán Quân">
-          🥇
+        <span
+          className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-300 text-slate-950 font-mono font-extrabold text-xs border border-amber-400 tabular-nums"
+          title="Hạng 1 - Quán Quân"
+        >
+          #1
         </span>
       );
     }
     if (rank === 2) {
       return (
-        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 border border-slate-300 shadow-2xs text-base leading-none" title="Hạng 2 - Á Quân">
-          🥈
+        <span
+          className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-700 text-white font-mono font-extrabold text-xs border border-slate-800 tabular-nums"
+          title="Hạng 2 - Á Quân"
+        >
+          #2
         </span>
       );
     }
     if (rank === 3) {
       return (
-        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-orange-100 border border-orange-300 shadow-2xs text-base leading-none" title="Hạng 3 - Quý Quân">
-          🥉
+        <span
+          className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-orange-900 text-white font-mono font-extrabold text-xs border border-orange-950 tabular-nums"
+          title="Hạng 3 - Quý Quân"
+        >
+          #3
         </span>
       );
     }
     if (rank <= 5) {
       return (
-        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-50 text-amber-900 font-black text-xs border border-amber-300 shadow-2xs" title={`Hạng ${rank} - Top 5 Xuất Sắc`}>
-          {rank}
+        <span
+          className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-50 text-amber-900 font-mono font-extrabold text-xs border border-amber-300 tabular-nums"
+          title={`Hạng ${rank} - Top 5 Xuất Sắc`}
+        >
+          #{rank}
         </span>
       );
     }
     if (rank <= 10) {
       return (
-        <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-red-50 text-[#B8141B] font-bold text-xs border border-red-200">
-          {rank}
+        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-red-50 text-red-800 font-mono font-bold text-xs border border-red-200 tabular-nums">
+          #{rank}
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-500 font-medium text-xs">
+      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-700 font-mono font-semibold text-xs tabular-nums">
         {rank}
       </span>
     );
@@ -204,7 +207,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     if (rep.hasBaseline && rep.previousRank === null) {
       return (
         <span
-          className="inline-flex items-center px-1 py-0.5 rounded text-[9px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200 ml-1"
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200"
           title={`Nhân sự mới so với ${baselineLabel}`}
         >
           Mới
@@ -220,68 +223,95 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     if (diff > 0) {
       return (
         <span
-          className="inline-flex items-center px-1 py-0.5 rounded text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 ml-1 tabular-nums"
+          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums"
           title={`Tăng ${diff} bậc (từ hạng #${rep.previousRank ?? rep.initialRank} lên #${rep.currentRank})`}
         >
-          <TrendingUp className="w-2.5 h-2.5 inline mr-0.5" />+{diff}
+          <TrendingUp className="w-3 h-3 shrink-0" />+{diff}
         </span>
       );
     }
     if (diff < 0) {
       return (
         <span
-          className="inline-flex items-center px-1 py-0.5 rounded text-[10px] font-extrabold bg-red-50 text-red-600 border border-red-200 ml-1 tabular-nums"
+          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-bold bg-red-50 text-red-700 border border-red-200 tabular-nums"
           title={`Giảm ${Math.abs(diff)} bậc (từ hạng #${rep.previousRank ?? rep.initialRank} xuống #${rep.currentRank})`}
         >
-          <TrendingDown className="w-2.5 h-2.5 inline mr-0.5" />{diff}
+          <TrendingDown className="w-3 h-3 shrink-0" />
+          {diff}
         </span>
       );
     }
     return (
       <span
-        className="text-[10px] text-slate-400 ml-1"
+        className="inline-flex items-center text-xs text-slate-600"
         title={
           rep.hasBaseline
             ? `Giữ nguyên hạng #${rep.currentRank} so với ${baselineLabel}`
-            : 'Không đổi'
+            : 'Giữ nguyên thứ hạng'
         }
+        aria-label="Giữ nguyên hạng"
       >
-        <Minus className="w-2.5 h-2.5 inline" />
+        <Minus className="w-3.5 h-3.5" />
+      </span>
+    );
+  };
+
+  const renderTargetBadge = (rep: SalesRep, completionRate: number) => {
+    const isCompleted = rep.targetTotal > 0 && rep.openNew >= rep.targetTotal;
+    if (isCompleted) {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md tabular-nums">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+          {completionRate}%
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md tabular-nums">
+        <Clock className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+        {completionRate}%
       </span>
     );
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden" id="leaderboard-table-section">
+    <section
+      className="bg-white rounded-2xl border border-slate-200 overflow-hidden"
+      id="leaderboard-table-section"
+      aria-labelledby="leaderboard-section-title"
+    >
       {/* Controls Bar: Filters & Search */}
-      <div className="p-4 sm:p-5 border-b border-slate-200 bg-white space-y-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-3 sm:p-6 border-b border-slate-200 bg-white space-y-3 sm:space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0"></span>
-              <span>Bảng Xếp Hạng Toàn Bộ Nhân Sự</span>
-              <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+            <h2
+              id="leaderboard-section-title"
+              className="text-[17px] sm:text-2xl font-bold sm:font-extrabold text-slate-900 tracking-tight flex flex-wrap items-center gap-2 leading-snug"
+            >
+              <span>Bảng Xếp Hạng Nhân Sự</span>
+              <span className="text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg tabular-nums">
                 {filteredData.length}/{salesReps.length}
               </span>
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5 sm:mt-1 leading-relaxed">
               {isD2
-                ? 'Chạm hoặc nhấp vào nhân sự để xem chi tiết: Tổng điểm = Điểm Doanh số + Điểm Độ phủ + Điểm SKU'
-                : 'Chạm hoặc nhấp vào nhân sự để xem chi tiết điểm 3 tiêu chí TC1, TC2, TC3'}
+                ? 'Nhấn vào từng dòng để xem chi tiết: Tổng điểm = Doanh số + Độ phủ + SKU.'
+                : 'Nhấn vào từng dòng để xem chi tiết 3 tiêu chí TC1, TC2, TC3.'}
             </p>
           </div>
 
           {/* Search Box + Share Top Button */}
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:w-72">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <div className="flex flex-wrap sm:flex-nowrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 min-w-[180px] sm:w-72">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 pointer-events-none" aria-hidden="true" />
               <input
                 type="text"
                 id="input-search-rep"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm theo tên hoặc địa bàn..."
-                className="w-full pl-10 pr-3.5 py-2 text-xs bg-slate-50 hover:bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 transition-all font-medium"
+                aria-label="Tìm nhân sự theo tên hoặc địa bàn"
+                className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm bg-slate-50 hover:bg-white text-slate-900 placeholder:text-slate-600 border border-slate-300 rounded-xl focus:border-slate-900 transition-colors font-medium"
               />
             </div>
 
@@ -289,10 +319,10 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
               <button
                 type="button"
                 onClick={() => onShareTop(selectedRegion)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-2xs active:scale-95 transition-all cursor-pointer shrink-0 whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs sm:text-sm font-bold active:scale-95 transition-colors cursor-pointer shrink-0 whitespace-normal text-center"
                 title="Chia sẻ bảng xếp hạng Top theo tổng hoặc theo khu vực"
               >
-                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Chia sẻ Top</span>
               </button>
             )}
@@ -300,15 +330,15 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
         </div>
 
         {onlyMovers && (
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-xs">
-            <span className="font-bold text-red-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-red-50 border border-red-200 text-xs">
+            <span className="font-bold text-red-800 break-words">
               Đang lọc các nhân sự có biến động thứ hạng ({baselineLabel})
             </span>
             {onClearOnlyMovers && (
               <button
                 type="button"
                 onClick={onClearOnlyMovers}
-                className="font-bold text-red-700 hover:underline cursor-pointer"
+                className="min-h-[36px] px-2 font-bold text-red-700 hover:underline cursor-pointer"
               >
                 Bỏ lọc
               </button>
@@ -316,112 +346,113 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
           </div>
         )}
 
-        {/* Filter Pills */}
-        <div className="flex flex-col gap-2.5 pt-1">
+        {/* Filter Controls */}
+        <div className="flex flex-col gap-3">
           {/* Region Tabs */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
-            <span className="text-[11px] sm:text-xs font-semibold text-slate-500 flex items-center gap-1 shrink-0 whitespace-nowrap">
-              <Filter className="w-3.5 h-3.5 text-slate-400" /> Khu vực:
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5 shrink-0">
+              <Filter className="w-3.5 h-3.5 text-slate-600" /> Khu vực:
             </span>
-            <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 w-full sm:w-auto">
               {regions.map((reg) => (
                 <button
                   key={reg.id}
+                  type="button"
                   onClick={() => setSelectedRegion(reg.id)}
-                  className={`px-2 sm:px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap flex items-center justify-center transition-all cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold whitespace-normal break-words text-center flex items-center justify-center leading-snug transition-colors cursor-pointer ${
                     selectedRegion === reg.id
-                      ? 'bg-red-600 text-white shadow-xs'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200/60'
+                      ? 'bg-red-700 text-white'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
                   }`}
                 >
-                  {reg.shortLabel ? (
-                    <>
-                      <span className="sm:hidden">{reg.shortLabel}</span>
-                      <span className="hidden sm:inline">{reg.label}</span>
-                    </>
-                  ) : (
-                    reg.label
-                  )}
+                  {reg.label}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Status Tabs & Rules trigger */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+          {/* Secondary Actions & Status Filter */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             {(onCompareRep || onOpenRules) && (
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                 {onCompareRep && (
                   <button
+                    type="button"
                     onClick={() => onCompareRep(filteredData[0] || salesReps[0])}
-                    className="px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 text-[11px] sm:text-xs font-bold text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg flex items-center justify-center gap-1.5 whitespace-normal text-center transition-colors cursor-pointer"
                     title="So sánh trực tiếp 2 nhân sự bất kỳ và đối chiếu biểu đồ"
                   >
-                    <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>So Sánh 2 Nhân Sự</span>
+                    <ArrowRightLeft className="w-3.5 h-3.5 text-slate-700 shrink-0" />
+                    <span>So sánh 2 nhân sự</span>
                   </button>
                 )}
 
                 {onOpenRules && (
                   <button
+                    type="button"
                     onClick={onOpenRules}
-                    className="px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 text-[11px] sm:text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-                    title="Xem công thức tính TC1, TC2, TC3 & Quy tắc xét bằng điểm"
+                    className="min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 text-xs font-bold text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg flex items-center justify-center gap-1.5 whitespace-normal text-center transition-colors cursor-pointer"
+                    title="Xem công thức tính điểm & quy tắc xét bằng điểm"
                   >
-                    <HelpCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>Quy Chế Điểm</span>
+                    <HelpCircle className="w-3.5 h-3.5 text-amber-800 shrink-0" />
+                    <span>Quy chế điểm</span>
                   </button>
                 )}
               </div>
             )}
 
-            <div className="grid grid-cols-5 sm:inline-flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 w-full sm:w-auto lg:ml-auto">
+            <div className="grid grid-cols-2 min-[360px]:grid-cols-3 sm:inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 w-full sm:w-auto lg:ml-auto">
               <button
+                type="button"
                 onClick={() => setSelectedStatus('ALL')}
-                className={`px-1 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-bold whitespace-nowrap flex items-center justify-center transition-all cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'ALL'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-slate-900 border border-slate-200'
+                    : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
                 Tất cả
               </button>
               <button
+                type="button"
                 onClick={() => setSelectedStatus('ACTIVE')}
-                className={`px-1 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-bold whitespace-nowrap flex items-center justify-center transition-all cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'ACTIVE'
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-emerald-700 text-white'
+                    : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
                 Có điểm
               </button>
               <button
+                type="button"
                 onClick={() => setSelectedStatus('TOP5')}
-                className={`px-1 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-bold whitespace-nowrap flex items-center justify-center transition-all cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'TOP5'
-                    ? 'bg-amber-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-amber-800 text-white'
+                    : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
                 Top 5
               </button>
               <button
+                type="button"
                 onClick={() => setSelectedStatus('TOP10')}
-                className={`px-1 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-bold whitespace-nowrap flex items-center justify-center transition-all cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'TOP10'
-                    ? 'bg-red-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-red-700 text-white'
+                    : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
                 Top 10
               </button>
               <button
+                type="button"
                 onClick={() => setSelectedStatus('ZERO')}
-                className={`px-1 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-bold whitespace-nowrap flex items-center justify-center transition-all cursor-pointer ${
+                className={`col-span-2 sm:col-span-1 min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'ZERO'
-                    ? 'bg-amber-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-slate-800 text-white'
+                    : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
                 Chưa điểm
@@ -432,11 +463,11 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
       </div>
 
       {/* ======================================================== */}
-      {/* 1. MOBILE CARD VIEW (Always on Mobile < md)              */}
+      {/* 1. MOBILE COMPACT EXPANDABLE LIST (< md)                 */}
       {/* ======================================================== */}
-      <div className="block md:hidden divide-y divide-slate-100">
+      <div className="block md:hidden divide-y divide-slate-200">
         {filteredData.length === 0 ? (
-          <div className="p-6 text-center text-slate-400 text-xs">
+          <div className="p-8 text-center text-slate-600 text-sm">
             Không tìm thấy nhân sự phù hợp với điều kiện lọc.
           </div>
         ) : (
@@ -444,321 +475,239 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
             const isTop5 = rep.currentRank <= 5;
             const isExpanded = expandedRepId === rep.id;
             const isSelected = isExpanded || activeRepId === rep.id;
-            const completionRate = rep.targetTotal > 0 ? Math.round((rep.openNew / rep.targetTotal) * 100) : 0;
+            const completionRate =
+              rep.targetTotal > 0 ? Math.round((rep.openNew / rep.targetTotal) * 100) : 0;
 
             return (
               <div
                 key={rep.id}
                 aria-selected={isSelected}
-                className={`p-3 border-l-4 transition-all duration-150 ${
+                className={`p-3.5 transition-colors ${
                   isSelected
-                    ? 'bg-red-50/85 border-l-red-600 shadow-[inset_0_0_0_1px_rgba(252,165,165,0.6)]'
+                    ? 'bg-red-50/70'
                     : isTop5
-                    ? 'bg-amber-50/25 border-l-transparent hover:bg-red-50/60 hover:border-l-red-300 active:bg-red-50/80'
-                    : 'bg-white border-l-transparent hover:bg-red-50/60 hover:border-l-red-300 active:bg-red-50/80'
+                    ? 'bg-amber-50/35'
+                    : 'bg-white'
                 }`}
               >
-                {/* Top Row: Rank, Name, Badges & Score */}
-                <div
+                {/* Compact Primary Row: Rank + Name + Score + Target % + Expand */}
+                <button
+                  type="button"
                   onClick={() => toggleExpand(rep.id)}
-                  className="flex items-start justify-between gap-2.5 cursor-pointer select-none"
+                  aria-expanded={isExpanded}
+                  className="w-full text-left flex items-start justify-between gap-2.5 cursor-pointer select-none rounded-lg"
                 >
                   <div className="flex items-start gap-2.5 flex-1 min-w-0">
                     <div className="shrink-0 flex flex-col items-center gap-1">
                       {getRankBadge(rep.currentRank)}
                       {getRankDelta(rep)}
                     </div>
+
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveRepId(rep.id);
-                            onViewRep(rep);
-                          }}
-                          className={`font-extrabold text-sm sm:text-base tracking-tight truncate text-left underline decoration-dotted underline-offset-4 transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'text-red-700 decoration-red-500'
-                              : 'text-slate-900 decoration-slate-300 hover:text-red-700'
-                          }`}
-                        >
-                          {rep.name}
-                        </button>
-                        {rep.currentRank === 1 && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
-                            👑 Top 1
-                          </span>
-                        )}
-                        {rep.currentRank === 2 && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
-                            Top 2
-                          </span>
-                        )}
-                        {rep.currentRank === 3 && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-200">
-                            Top 3
-                          </span>
-                        )}
-                        {(rep.currentRank === 4 || rep.currentRank === 5) && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                            Top {rep.currentRank}
-                          </span>
-                        )}
+                      <div className="font-extrabold text-[15px] text-slate-900 leading-snug break-words">
+                        {rep.name}
                       </div>
-                      {/* Địa bàn thể hiện nhỏ dưới tên */}
-                      <div className="text-[11px] text-slate-500 mt-0.5 truncate font-medium">
-                        <span className="text-slate-700 font-semibold">{rep.territory}</span>
-                        <span className="text-slate-400 mx-1">•</span>
-                        <span className="text-slate-500">{rep.region}</span>
+                      <div className="text-xs text-slate-600 mt-0.5 whitespace-normal break-words leading-relaxed font-medium">
+                        <span className="text-slate-800 font-semibold">{rep.territory}</span>
+                        <span className="mx-1">·</span>
+                        <span>{rep.region}</span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {renderTargetBadge(rep, completionRate)}
+                        <span className="text-xs font-mono tabular-nums font-semibold text-slate-700">
+                          MM {rep.openNew}/{rep.targetTotal}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Total Score Badge */}
-                  <div className="shrink-0 text-right">
+                  {/* Right Score & Expand Cue */}
+                  <div className="shrink-0 text-right flex flex-col items-end gap-1.5">
                     <div
-                      className={`inline-block px-2.5 py-1 rounded-lg font-mono font-black text-xs transition-all ${
+                      className={`px-2.5 py-1 rounded-lg font-mono tabular-nums font-extrabold text-sm ${
                         isSelected && rep.totalScore > 0
-                          ? 'bg-red-600 text-white border border-red-600 shadow-xs'
+                          ? 'bg-red-700 text-white'
                           : rep.totalScore > 0
-                          ? 'bg-red-50 text-red-700 border border-red-200 shadow-2xs'
-                          : 'bg-slate-100 text-slate-400'
+                          ? 'bg-red-50 text-red-800 border border-red-200'
+                          : 'bg-slate-100 text-slate-700 border border-slate-200'
                       }`}
                     >
-                      {rep.totalScore > 0 ? `${rep.totalScore.toFixed(4)} đ` : '0.0000'}
+                      {rep.totalScore > 0 ? `${formatScore(rep.totalScore, 4)} đ` : formatScore(rep.totalScore, 4)}
                     </div>
-                    <div className="text-[10px] text-slate-400 mt-0.5 flex items-center justify-end gap-0.5">
-                      <span>{isExpanded ? 'Ẩn' : 'Chi tiết'}</span>
+                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-slate-600">
+                      <span>{isExpanded ? 'Thu gọn' : 'Chi tiết'}</span>
                       {isExpanded ? (
-                        <ChevronUp className="w-3 h-3" />
+                        <ChevronUp className="w-4 h-4" />
                       ) : (
-                        <ChevronDown className="w-3 h-3" />
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </span>
+                  </div>
+                </button>
+
+                {/* Expandable Full Detail Section (Clean flat strips, >= 12px) */}
+                {isExpanded && (
+                  <div className="mt-3.5 pt-3.5 border-t border-slate-200 space-y-3 text-xs">
+                    {/* Quick Summary Numbers (unclipped on 360px mobile) */}
+                    <div className="grid grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-xl">
+                      <div>
+                        <span className="text-slate-600 block">
+                          {isD2 ? 'KH (MM / TP)' : 'Mở mới'}
+                        </span>
+                        <span className="font-mono tabular-nums font-bold text-slate-900 text-sm block mt-0.5">
+                          {isD2 ? `${rep.openNew} / ${rep.reCover}` : `${rep.openNew}/${rep.targetTotal}`}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-slate-600 block">
+                          {isD2 ? 'SKU (MM / TP)' : 'SKU (1/2-4/>4)'}
+                        </span>
+                        <span className="font-mono tabular-nums font-bold text-slate-900 text-sm block mt-0.5">
+                          {isD2
+                            ? `${rep.skuOpenNew ?? 0} / ${rep.skuReCover ?? 0}`
+                            : `${rep.sku1}/${rep.sku2_4}/${rep.skuGt4}`}
+                        </span>
+                      </div>
+                      <div className="col-span-2 flex items-center justify-between pt-2 border-t border-slate-200/80">
+                        <span className="text-slate-600 font-medium">Tổng doanh số</span>
+                        <span className="font-mono tabular-nums font-bold text-slate-900 text-sm">
+                          {formatVND(rep.revenue, isPrivateMode)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 3 Criteria Breakdown */}
+                    <div className="space-y-2">
+                      <div className="font-bold text-slate-800 flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 text-red-700">
+                          <Target className="w-4 h-4 shrink-0" />
+                          {isD2 ? 'Chi tiết 3 thành phần điểm' : 'Chi tiết 3 tiêu chí'}
+                        </span>
+                        <span className="font-mono tabular-nums text-slate-700">
+                          Tổng: {rep.totalScore.toFixed(4)} đ
+                        </span>
+                      </div>
+
+                      {isD2 ? (
+                        <div className="space-y-2">
+                          <div className="bg-emerald-50/70 p-3 rounded-xl border border-emerald-200 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-emerald-900">1. Điểm Doanh số (TC1)</span>
+                              <span className="font-mono tabular-nums font-extrabold text-emerald-800">
+                                {rep.scoreTC1.toFixed(4)} đ
+                              </span>
+                            </div>
+                            <div className="text-slate-700 font-mono tabular-nums">
+                              DS MM: <strong>{formatVND(rep.revenueOpenNew ?? 0, isPrivateMode)}</strong> · DS TP:{' '}
+                              <strong>{formatVND(rep.revenueReCover ?? 0, isPrivateMode)}</strong>
+                            </div>
+                          </div>
+
+                          <div className="bg-red-50/70 p-3 rounded-xl border border-red-200 space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-red-900">2. Điểm Độ phủ (TC2)</span>
+                              <span className="font-mono tabular-nums font-extrabold text-red-800">
+                                {rep.scoreTC2.toFixed(4)} đ
+                              </span>
+                            </div>
+                            <div className="text-slate-700 tabular-nums">
+                              KH Mở mới: <strong className="text-slate-900">{rep.openNew}/{rep.targetTotal}</strong> ({completionRate}%) · Tái phủ: <strong className="text-slate-900">{rep.reCover}</strong>
+                            </div>
+                            <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                              <div
+                                className="bg-red-700 h-full rounded-full"
+                                style={{ width: `${Math.min(completionRate, 100)}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="bg-blue-50/70 p-3 rounded-xl border border-blue-200 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-blue-900">3. Điểm SKU (TC3)</span>
+                              <span className="font-mono tabular-nums font-extrabold text-blue-800">
+                                {rep.scoreTC3.toFixed(4)} đ
+                              </span>
+                            </div>
+                            <div className="text-slate-700 font-mono tabular-nums">
+                              SKU MM: <strong>{rep.skuOpenNew ?? 0}</strong> · SKU TP: <strong>{rep.skuReCover ?? 0}</strong> · TB:{' '}
+                              <strong>
+                                {rep.openNew + rep.reCover > 0
+                                  ? (((rep.skuOpenNew ?? 0) + (rep.skuReCover ?? 0)) / (rep.openNew + rep.reCover)).toFixed(2)
+                                  : '0.00'}
+                              </strong>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="bg-red-50/70 p-3 rounded-xl border border-red-200 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-red-900">1. TC1 - Mở Mới (60%)</span>
+                              <span className="font-mono tabular-nums font-extrabold text-red-800">
+                                {rep.scoreTC1.toFixed(4)} đ
+                              </span>
+                            </div>
+                            <div className="text-slate-700 tabular-nums">
+                              Đạt {rep.openNew}/{rep.targetTotal} điểm ({completionRate}% Target).
+                            </div>
+                          </div>
+
+                          <div className="bg-blue-50/70 p-3 rounded-xl border border-blue-200 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-blue-900">2. TC2 - Cơ Cấu SKU (30%)</span>
+                              <span className="font-mono tabular-nums font-extrabold text-blue-800">
+                                {rep.scoreTC2.toFixed(4)} đ
+                              </span>
+                            </div>
+                            <div className="text-slate-700 font-mono tabular-nums">
+                              1 SKU: <strong>{rep.sku1}</strong> · 2-4 SKU: <strong>{rep.sku2_4}</strong> · &gt;4 SKU: <strong>{rep.skuGt4}</strong>
+                            </div>
+                          </div>
+
+                          <div className="bg-emerald-50/70 p-3 rounded-xl border border-emerald-200 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-emerald-900">3. TC3 - Doanh Số (10%)</span>
+                              <span className="font-mono tabular-nums font-extrabold text-emerald-800">
+                                {rep.scoreTC3.toFixed(4)} đ
+                              </span>
+                            </div>
+                            <div className="text-slate-700 font-mono tabular-nums">
+                              Doanh số: <strong>{formatVND(rep.revenue, isPrivateMode)}</strong>
+                            </div>
+                          </div>
+                        </div>
                       )}
                     </div>
-                  </div>
-                </div>
 
-                {/* Mobile Quick Stats Summary Strip */}
-                <div 
-                  onClick={() => toggleExpand(rep.id)}
-                  className="mt-2.5 grid grid-cols-3 gap-1.5 text-center text-xs bg-slate-50 p-2 rounded-lg border border-slate-200/70 cursor-pointer"
-                >
-                  {isD2 ? (
-                    <>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">KH (MM / TP)</span>
-                        <span className="font-mono font-bold text-slate-800">
-                          <strong className="text-red-600">{rep.openNew}</strong>
-                          <span className="text-[10px] text-slate-500 font-normal">/{rep.targetTotal}</span>
-                        </span>
-                        <span className="text-[10px] text-slate-500 block font-mono">
-                          TP: {rep.reCover} ({completionRate}%)
-                        </span>
-                      </div>
+                    {/* Action buttons (Thumb-friendly 2-col on mobile) */}
+                    <div className={`pt-1 grid ${onShareRep ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveRepId(rep.id);
+                          onViewRep(rep);
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-bold cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                        <span>Hồ sơ chi tiết</span>
+                      </button>
 
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">SKU (MM / TP)</span>
-                        <span className="font-mono font-bold text-slate-800 text-xs">
-                          {rep.skuOpenNew ?? 0} / {rep.skuReCover ?? 0}
-                        </span>
-                        <span className="text-[10px] text-slate-400 block font-mono">
-                          TB {rep.openNew + rep.reCover > 0 ? (((rep.skuOpenNew ?? 0) + (rep.skuReCover ?? 0)) / (rep.openNew + rep.reCover)).toFixed(1) : '0.0'}/KH
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">Tổng DS</span>
-                        <span className="font-mono font-bold text-slate-900 truncate block text-[11px]">
-                          {formatVND(rep.revenue, isPrivateMode)}
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      {/* 1. Số lượng thực hiện mở mới */}
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">Thực Hiện Mở Mới</span>
-                        <span className="font-mono font-bold text-slate-800">
-                          <strong className="text-red-600">{rep.openNew}</strong>
-                          <span className="text-[10px] text-slate-500 font-normal">/{rep.targetTotal}</span>
-                        </span>
-                        <span className="text-[10px] text-slate-500 block font-mono">({completionRate}%)</span>
-                      </div>
-
-                      {/* 2. Cơ cấu SKU */}
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">SKU (1/2-4/&gt;4)</span>
-                        <span className="font-mono font-bold text-slate-800 text-xs">
-                          {rep.sku1} / {rep.sku2_4} / {rep.skuGt4}
-                        </span>
-                        <span className="text-[10px] text-slate-400 block font-mono">1 / 2-4 / &gt;4 SKU</span>
-                      </div>
-
-                      {/* 3. Doanh số */}
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">Doanh Số</span>
-                        <span className="font-mono font-bold text-slate-900 truncate block text-[11px]">
-                          {formatVND(rep.revenue, isPrivateMode)}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {/* Expanded Details: 3 Criteria Breakdown */}
-                {isExpanded && (
-                  <div className="mt-3 pt-3 border-t border-slate-200 space-y-2.5 text-xs animate-fadeIn">
-                    <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
-                      <span className="flex items-center gap-1 text-red-700">
-                        <Target className="w-3.5 h-3.5" />
-                        {isD2 ? 'Tổng = Doanh số + Độ phủ + SKU:' : 'Chi Tiết 3 Tiêu Chí Tính Điểm:'}
-                      </span>
-                      <span className="text-slate-500 font-mono font-normal">
-                        Tổng = {rep.totalScore.toFixed(4)} đ
-                      </span>
-                    </div>
-
-                    {isD2 ? (
-                      <>
-                        {/* D2 TC1: Điểm Doanh số */}
-                        <div className="bg-emerald-50/60 p-2.5 rounded-lg border border-emerald-200">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-emerald-900">1. Điểm Doanh số (TC1):</span>
-                            <span className="font-mono font-black text-emerald-700 bg-white px-2 py-0.5 rounded border border-emerald-200">
-                              {rep.scoreTC1.toFixed(4)} đ
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono mt-1">
-                            <div className="bg-white p-1.5 rounded border border-emerald-100">
-                              <span className="text-[10px] text-slate-500 block">DS Mở mới</span>
-                              <strong className="text-slate-900">{formatVND(rep.revenueOpenNew ?? 0, isPrivateMode)}</strong>
-                            </div>
-                            <div className="bg-white p-1.5 rounded border border-emerald-100">
-                              <span className="text-[10px] text-slate-500 block">DS Tái phủ</span>
-                              <strong className="text-slate-900">{formatVND(rep.revenueReCover ?? 0, isPrivateMode)}</strong>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* D2 TC2: Điểm Độ phủ */}
-                        <div className="bg-red-50/60 p-2.5 rounded-lg border border-red-200">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-red-900">2. Điểm Độ phủ (TC2):</span>
-                            <span className="font-mono font-black text-red-700 bg-white px-2 py-0.5 rounded border border-red-200">
-                              {rep.scoreTC2.toFixed(4)} đ
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-600">
-                            KH Mở mới: <strong className="text-slate-900">{rep.openNew}/{rep.targetTotal}</strong> ({completionRate}%) · KH Tái phủ: <strong className="text-slate-900">{rep.reCover}</strong>
-                          </div>
-                          <div className="mt-1.5 w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                            <div
-                              className="bg-red-600 h-full rounded-full"
-                              style={{ width: `${Math.min(completionRate, 100)}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        {/* D2 TC3: Điểm SKU */}
-                        <div className="bg-blue-50/60 p-2.5 rounded-lg border border-blue-200">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-blue-900">3. Điểm SKU (TC3):</span>
-                            <span className="font-mono font-black text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200">
-                              {rep.scoreTC3.toFixed(4)} đ
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-3 gap-1 text-center font-mono text-[11px] mt-1">
-                            <div className="bg-white p-1 rounded border border-blue-100">
-                              SKU MM: <strong>{rep.skuOpenNew ?? 0}</strong>
-                            </div>
-                            <div className="bg-white p-1 rounded border border-blue-100">
-                              SKU TP: <strong>{rep.skuReCover ?? 0}</strong>
-                            </div>
-                            <div className="bg-white p-1 rounded border border-blue-100">
-                              TB: <strong>{rep.openNew + rep.reCover > 0 ? (((rep.skuOpenNew ?? 0) + (rep.skuReCover ?? 0)) / (rep.openNew + rep.reCover)).toFixed(2) : '0.00'}</strong>
-                            </div>
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        {/* TC1 Card */}
-                        <div className="bg-red-50/60 p-2.5 rounded-lg border border-red-200">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-red-900 flex items-center gap-1">
-                              1. TC1 - Mở Mới (60%):
-                            </span>
-                            <span className="font-mono font-black text-red-700 bg-white px-2 py-0.5 rounded border border-red-200">
-                              {rep.scoreTC1.toFixed(4)} đ
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-600">
-                            Đạt {rep.openNew}/{rep.targetTotal} điểm ({completionRate}% Target).
-                          </div>
-                          <div className="mt-1.5 w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                            <div
-                              className="bg-red-600 h-full rounded-full"
-                              style={{ width: `${Math.min(completionRate, 100)}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        {/* TC2 Card */}
-                        <div className="bg-blue-50/60 p-2.5 rounded-lg border border-blue-200">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-blue-900 flex items-center gap-1">
-                              2. TC2 - Cơ Cấu SKU (30%):
-                            </span>
-                            <span className="font-mono font-black text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200">
-                              {rep.scoreTC2.toFixed(4)} đ
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-3 gap-1 text-center font-mono text-[11px] mt-1">
-                            <div className="bg-white p-1 rounded border border-blue-100">
-                              1 SKU: <strong>{rep.sku1}</strong>
-                            </div>
-                            <div className="bg-white p-1 rounded border border-blue-100">
-                              2-4 SKU: <strong>{rep.sku2_4}</strong>
-                            </div>
-                            <div className="bg-white p-1 rounded border border-blue-100">
-                              &gt;4 SKU: <strong>{rep.skuGt4}</strong>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* TC3 Card */}
-                        <div className="bg-emerald-50/60 p-2.5 rounded-lg border border-emerald-200">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-emerald-900 flex items-center gap-1">
-                              3. TC3 - Doanh Số (10%):
-                            </span>
-                            <span className="font-mono font-black text-emerald-700 bg-white px-2 py-0.5 rounded border border-emerald-200">
-                              {rep.scoreTC3.toFixed(4)} đ
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-700 font-mono">
-                            Doanh số: <strong>{formatVND(rep.revenue, isPrivateMode)}</strong>
-                          </div>
-                        </div>
-                      </>
-                    )}
-
-                    {onShareRep && (
-                      <div className="pt-1 flex items-center justify-end gap-2">
+                      {onShareRep && (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             onShareRep(rep);
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold active:scale-95 transition-all cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold active:scale-95 transition-colors cursor-pointer"
                         >
-                          <Share2 className="w-3.5 h-3.5" />
+                          <Share2 className="w-3.5 h-3.5 shrink-0" />
                           <span>Chia sẻ</span>
                         </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -768,464 +717,494 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
       </div>
 
       {/* ======================================================== */}
-      {/* 2. DESKTOP TABLE VIEW (Hidden on Mobile < md)            */}
+      {/* 2. DESKTOP TABLE VIEW (Sticky Header, >= 12px/13-14px)   */}
       {/* ======================================================== */}
       <div className="hidden md:block">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-600 border-separate border-spacing-0">
-            <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-[11px] select-none">
+        <div className="overflow-auto max-h-[75vh]">
+          <table className="w-full text-left text-[13px] sm:text-sm text-slate-700 border-separate border-spacing-0">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-700 font-bold uppercase tracking-wider text-xs select-none">
               <tr>
                 <th
-                  onClick={() => handleSort('currentRank')}
-                  className="bg-slate-50 py-3 px-3.5 text-center cursor-pointer hover:bg-slate-100 transition-colors border-b border-slate-200 w-[76px]"
+                  scope="col"
+                  aria-sort={sortField === 'currentRank' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+                  className="bg-slate-50 p-0 text-center border-b border-slate-200 w-[96px]"
                 >
-                  <div className="flex items-center justify-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('currentRank')}
+                    className="w-full py-3.5 px-3.5 flex items-center justify-center gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
                     <span>Hạng</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400 shrink-0" />
-                  </div>
+                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  </button>
                 </th>
 
                 <th
-                  onClick={() => handleSort('name')}
-                  className="bg-slate-50 py-3 px-3 cursor-pointer hover:bg-slate-100 transition-colors border-b border-slate-200 min-w-[200px]"
+                  scope="col"
+                  aria-sort={sortField === 'name' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+                  className="bg-slate-50 p-0 border-b border-slate-200 min-w-[210px]"
                 >
-                  <div className="flex items-center gap-1">
-                    <span className="truncate">Nhân Viên</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400 shrink-0" />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSort('name')}
+                    className="w-full py-3.5 px-3.5 flex items-center gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-left"
+                  >
+                    <span>Nhân viên</span>
+                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  </button>
                 </th>
 
                 <th
-                  onClick={() => handleSort('region')}
-                  className="py-3 px-3 cursor-pointer hover:bg-slate-100 transition-colors border-b border-slate-200 whitespace-nowrap"
+                  scope="col"
+                  aria-sort={sortField === 'region' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+                  className="bg-slate-50 p-0 border-b border-slate-200 whitespace-nowrap"
                 >
-                  <div className="flex items-center gap-1">
-                    <span>Khu Vực</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSort('region')}
+                    className="w-full py-3.5 px-3 flex items-center gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-left"
+                  >
+                    <span>Khu vực</span>
+                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  </button>
                 </th>
 
-              <th
-                onClick={() => handleSort('targetTotal')}
-                className="py-3 px-2.5 text-center cursor-pointer hover:bg-slate-100 transition-colors border-b border-slate-200 whitespace-nowrap"
-                title="Chỉ tiêu Target tổng mở mới"
-              >
-                Target
-              </th>
+                <th
+                  scope="col"
+                  aria-sort={sortField === 'targetTotal' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+                  className="bg-slate-50 p-0 text-right border-b border-slate-200 whitespace-nowrap"
+                  title="Chỉ tiêu Target tổng mở mới"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('targetTotal')}
+                    className="w-full py-3.5 px-3 flex items-center justify-end gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    <span>Target</span>
+                  </button>
+                </th>
 
-              <th
-                onClick={() => handleSort('openNew')}
-                className="py-3 px-2.5 text-center cursor-pointer hover:bg-slate-100 transition-colors border-b border-slate-200 whitespace-nowrap"
-                title={isD2 ? 'Số khách hàng Mở mới' : 'Thực hiện Mở mới điểm bán'}
-              >
-                <div className="flex items-center justify-center gap-1">
-                  <span>{isD2 ? 'KH Mở Mới' : 'Thực Hiện Mở Mới'}</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
+                <th
+                  scope="col"
+                  aria-sort={sortField === 'openNew' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+                  className="bg-slate-50 p-0 text-right border-b border-slate-200 whitespace-nowrap"
+                  title={isD2 ? 'Số khách hàng Mở mới & tỷ lệ hoàn thành' : 'Thực hiện Mở mới điểm bán'}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('openNew')}
+                    className="w-full py-3.5 px-3 flex items-center justify-end gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    <span>{isD2 ? 'KH Mở mới' : 'Mở mới'}</span>
+                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  </button>
+                </th>
 
-              <th
-                onClick={() => handleSort('reCover')}
-                className="py-3 px-2.5 text-center cursor-pointer hover:bg-slate-100 transition-colors border-b border-slate-200 whitespace-nowrap"
-                title={isD2 ? 'Số khách hàng Tái phủ' : 'Thực hiện Tái phủ điểm bán cũ'}
-              >
-                {isD2 ? 'KH Tái Phủ' : 'Tái Phủ'}
-              </th>
+                <th
+                  scope="col"
+                  aria-sort={sortField === 'reCover' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+                  className="bg-slate-50 p-0 text-right border-b border-slate-200 whitespace-nowrap"
+                  title={isD2 ? 'Số khách hàng Tái phủ' : 'Thực hiện Tái phủ điểm bán cũ'}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('reCover')}
+                    className="w-full py-3.5 px-3 flex items-center justify-end gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    <span>Tái phủ</span>
+                  </button>
+                </th>
 
-              <th
-                className="py-3 px-2.5 text-center border-b border-slate-200 whitespace-nowrap"
-                title={isD2 ? 'Số lượng SKU Mở mới / SKU Tái phủ' : 'Cơ cấu phân bổ SKU (1 SKU / 2-4 SKU / >4 SKU)'}
-              >
-                {isD2 ? 'SKU (MM / TP)' : 'SKU (1/2-4/>4)'}
-              </th>
+                <th
+                  scope="col"
+                  className="bg-slate-50 py-3.5 px-3 text-right border-b border-slate-200 whitespace-nowrap"
+                  title={isD2 ? 'Số lượng SKU Mở mới / SKU Tái phủ' : 'Cơ cấu phân bổ SKU (1 SKU / 2-4 SKU / >4 SKU)'}
+                >
+                  {isD2 ? 'SKU (MM/TP)' : 'SKU (1/2-4/>4)'}
+                </th>
 
-              <th
-                onClick={() => handleSort('revenue')}
-                className="py-3 px-3.5 text-right cursor-pointer hover:bg-slate-100 transition-colors border-b border-slate-200 whitespace-nowrap"
-                title={isD2 ? 'Tổng Doanh số = DS Mở mới + DS Tái phủ' : 'Doanh số thực hiện'}
-              >
-                <div className="flex items-center justify-end gap-1">
-                  <span>{isD2 ? 'Doanh Số (MM+TP)' : 'Doanh Số'}</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
+                <th
+                  scope="col"
+                  aria-sort={sortField === 'revenue' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+                  className="bg-slate-50 p-0 text-right border-b border-slate-200 whitespace-nowrap"
+                  title={isD2 ? 'Tổng Doanh số = DS Mở mới + DS Tái phủ' : 'Doanh số thực hiện'}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('revenue')}
+                    className="w-full py-3.5 px-3.5 flex items-center justify-end gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    <span>Doanh số</span>
+                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  </button>
+                </th>
 
-              <th
-                onClick={() => handleSort('totalScore')}
-                className="py-3 px-3.5 text-right cursor-pointer hover:bg-slate-100 transition-colors border-b border-slate-200 whitespace-nowrap"
-                title={
-                  isD2
-                    ? 'Tổng điểm = Điểm Doanh số + Điểm Độ phủ + Điểm SKU'
-                    : 'ĐIỂM THI ĐUA TỔNG = TC1 (60%) + TC2 (30%) + TC3 (10%)'
-                }
-              >
-                <div className="flex items-center justify-end gap-1">
-                  <span className="text-red-600 font-bold">{isD2 ? 'Tổng Điểm' : 'Điểm Thi Đua'}</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-slate-100">
-            {filteredData.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="py-8 text-center text-slate-400 text-sm">
-                  Không tìm thấy nhân sự phù hợp với điều kiện lọc.
-                </td>
+                <th
+                  scope="col"
+                  aria-sort={sortField === 'totalScore' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+                  className="bg-slate-50 p-0 text-right border-b border-slate-200 whitespace-nowrap"
+                  title={
+                    isD2
+                      ? 'Tổng điểm = Điểm Doanh số + Điểm Độ phủ + Điểm SKU'
+                      : 'ĐIỂM THI ĐUA TỔNG = TC1 (60%) + TC2 (30%) + TC3 (10%)'
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('totalScore')}
+                    className="w-full py-3.5 px-4 flex items-center justify-end gap-1 uppercase tracking-wider font-extrabold text-xs text-red-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    <span>Tổng điểm</span>
+                    <ArrowUpDown className="w-3.5 h-3.5 text-red-700 shrink-0" />
+                  </button>
+                </th>
               </tr>
-            ) : (
-              filteredData.map((rep) => {
-                const isTop5 = rep.currentRank <= 5;
-                const isBlankRep = rep.name.includes('trống');
-                const isExpanded = expandedRepId === rep.id;
-                const isSelected = isExpanded || activeRepId === rep.id;
-                const completionRate = rep.targetTotal > 0 ? Math.round((rep.openNew / rep.targetTotal) * 100) : 0;
+            </thead>
 
-                const stickyBg = isSelected
-                  ? 'bg-red-50 group-hover:bg-red-100'
-                  : isTop5
-                  ? 'bg-[#fffdf4] group-hover:bg-red-50'
-                  : 'bg-white group-hover:bg-red-50';
+            <tbody className="divide-y divide-slate-100">
+              {filteredData.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-10 text-center text-slate-600 text-sm">
+                    Không tìm thấy nhân sự phù hợp với điều kiện lọc.
+                  </td>
+                </tr>
+              ) : (
+                filteredData.map((rep) => {
+                  const isTop5 = rep.currentRank <= 5;
+                  const isBlankRep = rep.name.includes('trống');
+                  const isExpanded = expandedRepId === rep.id;
+                  const isSelected = isExpanded || activeRepId === rep.id;
+                  const completionRate =
+                    rep.targetTotal > 0 ? Math.round((rep.openNew / rep.targetTotal) * 100) : 0;
 
-                return (
-                  <React.Fragment key={rep.id}>
-                    <tr
-                      onClick={() => toggleExpand(rep.id)}
-                      aria-selected={isSelected}
-                      className={`group transition-colors duration-150 cursor-pointer ${
-                        isSelected
-                          ? 'bg-red-50 hover:bg-red-100 font-medium'
-                          : isTop5
-                          ? 'bg-[#fffdf4] font-medium hover:bg-red-50'
-                          : 'bg-white hover:bg-red-50'
-                      } ${isBlankRep ? 'opacity-50 italic' : ''}`}
-                    >
-                      {/* Rank */}
-                      <td
-                        className={`py-3 px-3.5 text-center border-b border-slate-100 transition-colors ${
-                          isSelected ? 'shadow-[inset_4px_0_0_0_#dc2626]' : ''
-                        }`}
+                  return (
+                    <React.Fragment key={rep.id}>
+                      <tr
+                        onClick={() => toggleExpand(rep.id)}
+                        onKeyDown={(e) => {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            toggleExpand(rep.id);
+                          }
+                        }}
+                        tabIndex={0}
+                        aria-expanded={isExpanded}
+                        aria-selected={isSelected}
+                        className={`group transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-red-50/80 hover:bg-red-50'
+                            : isTop5
+                            ? 'bg-amber-50/25 hover:bg-slate-50'
+                            : 'bg-white hover:bg-slate-50'
+                        } ${isBlankRep ? 'opacity-60 italic' : ''}`}
                       >
-                        <div className="flex items-center justify-center gap-0.5">
-                          {getRankBadge(rep.currentRank)}
-                          {getRankDelta(rep)}
-                        </div>
-                      </td>
-
-                      {/* Sales Rep Name + Địa bàn */}
-                      <td
-                        className="py-3.5 px-3 border-b border-slate-100 transition-colors"
-                      >
-                        <div 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveRepId(rep.id);
-                            onViewRep(rep);
-                          }}
-                          className={`font-extrabold text-xs md:text-sm transition-colors flex items-center gap-1 flex-wrap cursor-pointer ${
-                            isSelected
-                              ? 'text-red-700'
-                              : 'text-slate-900 group-hover:text-red-700'
+                        {/* Rank */}
+                        <td
+                          className={`py-3.5 px-3.5 text-center border-b border-slate-100 ${
+                            isSelected ? 'shadow-[inset_4px_0_0_0_#b91c1c]' : ''
                           }`}
-                          title={`Xem chi tiết hồ sơ điểm thi đua của ${rep.name}`}
                         >
+                          <div className="flex items-center justify-center gap-1.5">
+                            {getRankBadge(rep.currentRank)}
+                            {getRankDelta(rep)}
+                          </div>
+                        </td>
+
+                        {/* Sales Rep Name + Territory */}
+                        <td className="py-3.5 px-3.5 border-b border-slate-100">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveRepId(rep.id);
+                                onViewRep(rep);
+                              }}
+                              className={`font-bold text-sm sm:text-[15px] text-left transition-colors cursor-pointer underline-offset-4 hover:underline break-words ${
+                                isSelected
+                                  ? 'text-red-800 underline'
+                                  : 'text-slate-900 group-hover:text-red-700'
+                              }`}
+                              title={`Xem chi tiết hồ sơ điểm thi đua của ${rep.name}`}
+                            >
+                              {rep.name}
+                            </button>
+                            {rep.currentRank === 1 && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
+                                Top 1
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-600 font-medium mt-0.5 whitespace-normal break-words leading-snug">
+                            {rep.territory}
+                          </div>
+                        </td>
+
+                        {/* Region */}
+                        <td className="py-3.5 px-3 border-b border-slate-100 whitespace-nowrap">
+                          <span className="inline-block px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">
+                            {rep.region}
+                          </span>
+                        </td>
+
+                        {/* Target */}
+                        <td className="py-3.5 px-3 text-right font-mono tabular-nums font-semibold text-slate-700 border-b border-slate-100 whitespace-nowrap">
+                          {rep.targetTotal}
+                        </td>
+
+                        {/* Open New + Completion Rate */}
+                        <td className="py-3.5 px-3 text-right font-mono tabular-nums border-b border-slate-100 whitespace-nowrap">
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="font-bold text-slate-900">{rep.openNew}</span>
+                            {renderTargetBadge(rep, completionRate)}
+                          </div>
+                        </td>
+
+                        {/* Re-cover */}
+                        <td className="py-3.5 px-3 text-right font-mono tabular-nums font-medium text-slate-700 border-b border-slate-100 whitespace-nowrap">
+                          {rep.reCover}
+                        </td>
+
+                        {/* SKU Column */}
+                        <td className="py-3.5 px-3 text-right font-mono tabular-nums border-b border-slate-100 whitespace-nowrap">
+                          {isD2 ? (
+                            <div>
+                              <div className="font-semibold text-slate-900">
+                                {rep.skuOpenNew ?? 0} / {rep.skuReCover ?? 0}
+                              </div>
+                              <div className="text-xs text-slate-600 mt-0.5">
+                                TB{' '}
+                                {rep.openNew + rep.reCover > 0
+                                  ? (((rep.skuOpenNew ?? 0) + (rep.skuReCover ?? 0)) / (rep.openNew + rep.reCover)).toFixed(1)
+                                  : '0.0'}
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="font-semibold text-slate-900">
+                              {rep.sku1} / {rep.sku2_4} / {rep.skuGt4}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Revenue */}
+                        <td className="py-3.5 px-3.5 text-right font-mono tabular-nums border-b border-slate-100 whitespace-nowrap">
+                          <div className="font-bold text-slate-900">
+                            {formatVND(rep.revenue, isPrivateMode)}
+                          </div>
+                          {isD2 && ((rep.revenueOpenNew ?? 0) > 0 || (rep.revenueReCover ?? 0) > 0) && (
+                            <div className="text-xs text-slate-600 mt-0.5">
+                              MM {isPrivateMode ? '***' : `${((rep.revenueOpenNew ?? 0) / 1000000).toFixed(1)}tr`} · TP{' '}
+                              {isPrivateMode ? '***' : `${((rep.revenueReCover ?? 0) / 1000000).toFixed(1)}tr`}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Total Competition Score */}
+                        <td className="py-3.5 px-4 text-right font-mono tabular-nums border-b border-slate-100 whitespace-nowrap">
                           <span
-                            className={`underline underline-offset-4 transition-colors leading-snug ${
-                              isSelected
-                                ? 'decoration-red-500'
-                                : 'decoration-dotted decoration-slate-300 group-hover:decoration-red-500'
+                            className={`inline-block px-2.5 py-1 rounded-lg font-extrabold text-sm transition-colors ${
+                              isSelected && rep.totalScore > 0
+                                ? 'bg-red-700 text-white'
+                                : rep.totalScore > 0
+                                ? 'bg-red-50 text-red-800 border border-red-200'
+                                : 'text-slate-600 font-semibold'
                             }`}
                           >
-                            {rep.name}
+                            {rep.totalScore > 0 ? `${rep.totalScore.toFixed(4)} đ` : '0.0000'}
                           </span>
-                          {rep.currentRank === 1 && (
-                            <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
-                              👑 Top 1
-                            </span>
-                          )}
-                          {rep.currentRank === 2 && (
-                            <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
-                              Top 2
-                            </span>
-                          )}
-                          {rep.currentRank === 3 && (
-                            <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-200">
-                              Top 3
-                            </span>
-                          )}
-                          {(rep.currentRank === 4 || rep.currentRank === 5) && (
-                            <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                              Top {rep.currentRank}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[10px] md:text-[11px] text-slate-500 font-semibold mt-0.5 truncate">
-                          {rep.territory}
-                        </div>
-                      </td>
+                        </td>
+                      </tr>
 
-                      {/* Region */}
-                      <td className="py-3 px-3 border-b border-slate-100 whitespace-nowrap">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
-                            isSelected
-                              ? 'bg-white/90 text-red-900 border border-red-200/80'
-                              : 'bg-slate-100 group-hover:bg-white text-slate-700'
-                          }`}
-                        >
-                          {rep.region}
-                        </span>
-                      </td>
-
-                      {/* Target */}
-                      <td className="py-3 px-2.5 text-center font-mono font-medium text-slate-700 border-b border-slate-100 whitespace-nowrap">
-                        {rep.targetTotal}
-                      </td>
-
-                      {/* Open New */}
-                      <td className="py-3 px-2.5 text-center font-mono border-b border-slate-100 whitespace-nowrap">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded font-bold ${
-                            rep.openNew > 0
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'text-slate-400'
-                          }`}
-                        >
-                          {rep.openNew}
-                        </span>
-                        <div className="text-[10px] text-slate-400 font-mono">
-                          {completionRate}%
-                        </div>
-                      </td>
-
-                      {/* Re-cover */}
-                      <td className="py-3 px-2.5 text-center font-mono text-slate-600 border-b border-slate-100 whitespace-nowrap">
-                        {rep.reCover}
-                      </td>
-
-                      {/* SKU Column */}
-                      <td className="py-3 px-2.5 text-center font-mono text-slate-800 text-xs border-b border-slate-100 whitespace-nowrap">
-                        {isD2 ? (
-                          <div>
-                            <span className="font-semibold text-slate-800">
-                              {rep.skuOpenNew ?? 0} / {rep.skuReCover ?? 0}
-                            </span>
-                            <div className="text-[10px] text-slate-400 font-mono">
-                              TB {rep.openNew + rep.reCover > 0 ? (((rep.skuOpenNew ?? 0) + (rep.skuReCover ?? 0)) / (rep.openNew + rep.reCover)).toFixed(1) : '0.0'}
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="font-semibold text-slate-800">
-                            {rep.sku1} / {rep.sku2_4} / {rep.skuGt4}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Revenue */}
-                      <td className="py-3 px-3.5 text-right font-mono font-semibold text-slate-900 border-b border-slate-100 whitespace-nowrap">
-                        <div>{formatVND(rep.revenue, isPrivateMode)}</div>
-                        {isD2 && ((rep.revenueOpenNew ?? 0) > 0 || (rep.revenueReCover ?? 0) > 0) && (
-                          <div className="text-[10px] font-normal text-slate-400">
-                            MM {isPrivateMode ? '***' : `${((rep.revenueOpenNew ?? 0) / 1000000).toFixed(1)}tr`} · TP {isPrivateMode ? '***' : `${((rep.revenueReCover ?? 0) / 1000000).toFixed(1)}tr`}
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Total Competition Score */}
-                      <td className="py-3 px-3.5 text-right font-mono font-bold border-b border-slate-100 whitespace-nowrap">
-                        <span
-                          className={`px-2 py-1 rounded-md transition-all ${
-                            isSelected && rep.totalScore > 0
-                              ? 'bg-red-600 text-white border border-red-600 font-extrabold text-xs shadow-xs'
-                              : rep.totalScore > 0
-                              ? 'bg-red-50 text-red-700 border border-red-200 group-hover:border-red-300 group-hover:bg-red-100/80 font-extrabold text-xs shadow-2xs'
-                              : 'text-slate-400 font-normal'
-                          }`}
-                        >
-                          {rep.totalScore > 0 ? `${rep.totalScore.toFixed(4)} đ` : '0.0000'}
-                        </span>
-                      </td>
-                    </tr>
-
-                    {/* Inline Expanded Detail Drawer for 3 Criteria */}
-                    {isExpanded && (
-                      <tr className="bg-red-50/40 border-b border-red-200/80 shadow-[inset_4px_0_0_0_#dc2626]">
-                        <td colSpan={9} className="p-4">
-                          <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs space-y-3">
-                            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                              <div className="flex items-center gap-2">
-                                <span className="font-bold text-slate-900 text-sm">
-                                  {isD2 ? `Chi Tiết Tổng Điểm: ${rep.name}` : `Chi Tiết 3 Tiêu Chí Thi Đua: ${rep.name}`}
-                                </span>
-                                <span className="text-xs text-slate-500">
-                                  ({rep.territory} • {rep.region})
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                {isD2 && (
-                                  <span className="text-[11px] font-mono font-bold text-red-700 bg-red-50 px-2.5 py-0.5 rounded-md border border-red-200">
-                                    Tổng điểm = Điểm Doanh số + Điểm Độ phủ + Điểm SKU
+                      {/* Inline Expanded Detail Drawer (Clean flat structure, no nested cards) */}
+                      {isExpanded && (
+                        <tr className="bg-slate-50 border-b border-slate-200 shadow-[inset_4px_0_0_0_#b91c1c]">
+                          <td colSpan={9} className="p-5">
+                            <div className="space-y-4">
+                              <div className="flex items-center justify-between border-b border-slate-200 pb-3 gap-3">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-extrabold text-slate-900 text-base">
+                                    {isD2 ? `Chi tiết điểm thi đua: ${rep.name}` : `Chi tiết 3 tiêu chí: ${rep.name}`}
                                   </span>
-                                )}
-                                {onShareRep && (
+                                  <span className="text-xs font-medium text-slate-600">
+                                    ({rep.territory} · {rep.region})
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
                                   <button
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      onShareRep(rep);
+                                      onViewRep(rep);
                                     }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold transition-colors cursor-pointer"
                                   >
-                                    <Share2 className="w-3 h-3" />
-                                    <span>Chia sẻ</span>
+                                    <Eye className="w-3.5 h-3.5" />
+                                    <span>Hồ sơ chi tiết</span>
                                   </button>
-                                )}
+
+                                  {onShareRep && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onShareRep(rep);
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold transition-colors cursor-pointer"
+                                    >
+                                      <Share2 className="w-3.5 h-3.5" />
+                                      <span>Chia sẻ</span>
+                                    </button>
+                                  )}
+                                </div>
                               </div>
+
+                              {isD2 ? (
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                                  <div className="bg-white p-4 rounded-xl border border-emerald-200 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-bold text-emerald-900">1. Điểm Doanh số (TC1)</span>
+                                      <span className="font-mono tabular-nums font-extrabold text-emerald-800">
+                                        {rep.scoreTC1.toFixed(4)} đ
+                                      </span>
+                                    </div>
+                                    <div className="text-slate-700 space-y-1 font-mono tabular-nums">
+                                      <div>
+                                        DS Mở mới: <strong className="text-slate-900">{formatVND(rep.revenueOpenNew ?? 0, isPrivateMode)}</strong>
+                                      </div>
+                                      <div>
+                                        DS Tái phủ: <strong className="text-slate-900">{formatVND(rep.revenueReCover ?? 0, isPrivateMode)}</strong>
+                                      </div>
+                                      <div className="pt-1 border-t border-slate-100">
+                                        Tổng DS: <strong className="text-emerald-800">{formatVND(rep.revenue, isPrivateMode)}</strong>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-white p-4 rounded-xl border border-red-200 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-bold text-red-900">2. Điểm Độ phủ (TC2)</span>
+                                      <span className="font-mono tabular-nums font-extrabold text-red-800">
+                                        {rep.scoreTC2.toFixed(4)} đ
+                                      </span>
+                                    </div>
+                                    <div className="text-slate-700 tabular-nums">
+                                      KH Mở mới: <strong className="text-slate-900">{rep.openNew}</strong> / {rep.targetTotal} · KH Tái phủ:{' '}
+                                      <strong className="text-slate-900">{rep.reCover}</strong>
+                                    </div>
+                                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                      <div
+                                        className="bg-red-700 h-full rounded-full"
+                                        style={{ width: `${Math.min(completionRate, 100)}%` }}
+                                      />
+                                    </div>
+                                    <div className="text-slate-600 flex justify-between tabular-nums">
+                                      <span>T11: {rep.targetT11 ?? rep.targetTotal} · T12: {rep.targetT12 ?? 0}</span>
+                                      <strong className="text-slate-900">Đạt {completionRate}%</strong>
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-white p-4 rounded-xl border border-blue-200 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-bold text-blue-900">3. Điểm SKU (TC3)</span>
+                                      <span className="font-mono tabular-nums font-extrabold text-blue-800">
+                                        {rep.scoreTC3.toFixed(4)} đ
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2 text-center font-mono tabular-nums text-xs">
+                                      <div className="bg-slate-50 py-1.5 rounded-lg text-slate-800">
+                                        <span className="text-slate-600 block">SKU MM</span>
+                                        <strong>{rep.skuOpenNew ?? 0}</strong>
+                                      </div>
+                                      <div className="bg-slate-50 py-1.5 rounded-lg text-slate-800">
+                                        <span className="text-slate-600 block">SKU TP</span>
+                                        <strong>{rep.skuReCover ?? 0}</strong>
+                                      </div>
+                                      <div className="bg-slate-50 py-1.5 rounded-lg text-blue-900">
+                                        <span className="text-slate-600 block">TB/KH</span>
+                                        <strong>
+                                          {rep.openNew + rep.reCover > 0
+                                            ? (((rep.skuOpenNew ?? 0) + (rep.skuReCover ?? 0)) / (rep.openNew + rep.reCover)).toFixed(2)
+                                            : '0.00'}
+                                        </strong>
+                                      </div>
+                                    </div>
+                                    <div className="text-slate-600 text-right">
+                                      Trần tối đa Điểm SKU: 0.1200 đ
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                                  <div className="bg-white p-4 rounded-xl border border-red-200 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-bold text-red-900">TC1: Mở Mới (60%)</span>
+                                      <span className="font-mono tabular-nums font-extrabold text-red-800">
+                                        {rep.scoreTC1.toFixed(4)} đ
+                                      </span>
+                                    </div>
+                                    <div className="text-slate-700 tabular-nums">
+                                      Mở mới: <strong className="text-slate-900">{rep.openNew}</strong> / {rep.targetTotal} điểm ({completionRate}%)
+                                    </div>
+                                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                      <div
+                                        className="bg-red-700 h-full rounded-full"
+                                        style={{ width: `${Math.min(completionRate, 100)}%` }}
+                                      />
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-white p-4 rounded-xl border border-blue-200 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-bold text-blue-900">TC2: Cơ Cấu SKU (30%)</span>
+                                      <span className="font-mono tabular-nums font-extrabold text-blue-800">
+                                        {rep.scoreTC2.toFixed(4)} đ
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2 text-center font-mono tabular-nums">
+                                      <div className="bg-slate-50 py-1.5 rounded-lg text-slate-800">
+                                        <span className="text-slate-600 block">1 SKU</span>
+                                        <strong>{rep.sku1}</strong>
+                                      </div>
+                                      <div className="bg-slate-50 py-1.5 rounded-lg text-slate-800">
+                                        <span className="text-slate-600 block">2-4 SKU</span>
+                                        <strong>{rep.sku2_4}</strong>
+                                      </div>
+                                      <div className="bg-slate-50 py-1.5 rounded-lg text-slate-800">
+                                        <span className="text-slate-600 block">&gt;4 SKU</span>
+                                        <strong>{rep.skuGt4}</strong>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-white p-4 rounded-xl border border-emerald-200 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-bold text-emerald-900">TC3: Doanh Số (10%)</span>
+                                      <span className="font-mono tabular-nums font-extrabold text-emerald-800">
+                                        {rep.scoreTC3.toFixed(4)} đ
+                                      </span>
+                                    </div>
+                                    <div className="text-slate-700 font-mono tabular-nums">
+                                      Doanh số: <strong className="text-slate-900">{formatVND(rep.revenue, isPrivateMode)}</strong>
+                                    </div>
+                                    <div className="text-slate-700 font-mono tabular-nums">
+                                      Tái phủ: <strong className="text-slate-900">{rep.reCover}</strong> điểm bán
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
                             </div>
-
-                            {isD2 ? (
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                {/* D2 TC1: Điểm Doanh số */}
-                                <div className="bg-emerald-50/50 p-3 rounded-lg border border-emerald-200/80">
-                                  <div className="flex items-center justify-between text-xs mb-1">
-                                    <span className="font-bold text-emerald-900">1. Điểm Doanh số (TC1)</span>
-                                    <span className="font-mono font-bold text-emerald-700 bg-white px-2 py-0.5 rounded border border-emerald-200">
-                                      {rep.scoreTC1.toFixed(4)} đ
-                                    </span>
-                                  </div>
-                                  <div className="text-xs text-slate-600 mt-1 space-y-0.5 font-mono">
-                                    <div>DS Mở mới: <strong className="text-slate-900">{formatVND(rep.revenueOpenNew ?? 0, isPrivateMode)}</strong></div>
-                                    <div>DS Tái phủ: <strong className="text-slate-900">{formatVND(rep.revenueReCover ?? 0, isPrivateMode)}</strong></div>
-                                    <div className="pt-1 border-t border-emerald-200/60">Tổng DS: <strong className="text-emerald-800">{formatVND(rep.revenue, isPrivateMode)}</strong></div>
-                                  </div>
-                                </div>
-
-                                {/* D2 TC2: Điểm Độ phủ */}
-                                <div className="bg-red-50/50 p-3 rounded-lg border border-red-200/80">
-                                  <div className="flex items-center justify-between text-xs mb-1">
-                                    <span className="font-bold text-red-900">2. Điểm Độ phủ (TC2)</span>
-                                    <span className="font-mono font-bold text-red-700 bg-white px-2 py-0.5 rounded border border-red-200">
-                                      {rep.scoreTC2.toFixed(4)} đ
-                                    </span>
-                                  </div>
-                                  <div className="text-xs text-slate-600 mt-1">
-                                    KH Mở mới: <strong className="text-slate-900">{rep.openNew}</strong> / {rep.targetTotal} · KH Tái phủ: <strong className="text-slate-900">{rep.reCover}</strong>
-                                  </div>
-                                  <div className="mt-2 w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                                    <div
-                                      className="bg-red-600 h-full rounded-full"
-                                      style={{ width: `${Math.min(completionRate, 100)}%` }}
-                                    />
-                                  </div>
-                                  <div className="text-[10px] text-slate-500 mt-1 flex justify-between">
-                                    <span>T11: {rep.targetT11 ?? rep.targetTotal} · T12: {rep.targetT12 ?? 0}</span>
-                                    <span>Đạt {completionRate}% Target</span>
-                                  </div>
-                                </div>
-
-                                {/* D2 TC3: Điểm SKU */}
-                                <div className="bg-blue-50/50 p-3 rounded-lg border border-blue-200/80">
-                                  <div className="flex items-center justify-between text-xs mb-1">
-                                    <span className="font-bold text-blue-900">3. Điểm SKU (TC3)</span>
-                                    <span className="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200">
-                                      {rep.scoreTC3.toFixed(4)} đ
-                                    </span>
-                                  </div>
-                                  <div className="grid grid-cols-3 gap-1 text-center font-mono text-xs mt-2">
-                                    <div className="bg-white py-1 rounded border border-blue-100 text-slate-700">
-                                      SKU MM: <strong>{rep.skuOpenNew ?? 0}</strong>
-                                    </div>
-                                    <div className="bg-white py-1 rounded border border-blue-100 text-slate-700">
-                                      SKU TP: <strong>{rep.skuReCover ?? 0}</strong>
-                                    </div>
-                                    <div className="bg-white py-1 rounded border border-blue-100 text-blue-800">
-                                      TB/KH: <strong>{rep.openNew + rep.reCover > 0 ? (((rep.skuOpenNew ?? 0) + (rep.skuReCover ?? 0)) / (rep.openNew + rep.reCover)).toFixed(2) : '0.00'}</strong>
-                                    </div>
-                                  </div>
-                                  <div className="text-[10px] text-slate-500 mt-1.5 text-right">
-                                    Trần tối đa Điểm SKU: 0.1200 đ
-                                  </div>
-                                </div>
-                              </div>
-                            ) : (
-                              /* 3 Criteria Cards in Grid (Đợt 1) */
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                {/* TC1 */}
-                                <div className="bg-red-50/50 p-3 rounded-lg border border-red-200/80">
-                                  <div className="flex items-center justify-between text-xs mb-1">
-                                    <span className="font-bold text-red-900">TC1: Mở Mới (60%)</span>
-                                    <span className="font-mono font-bold text-red-700 bg-white px-2 py-0.5 rounded border border-red-200">
-                                      {rep.scoreTC1.toFixed(4)} đ
-                                    </span>
-                                  </div>
-                                  <div className="text-xs text-slate-600 mt-1">
-                                    Mở mới: <strong className="text-slate-900">{rep.openNew}</strong> / {rep.targetTotal} điểm
-                                  </div>
-                                  <div className="mt-2 w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                                    <div
-                                      className="bg-red-600 h-full rounded-full"
-                                      style={{ width: `${Math.min(completionRate, 100)}%` }}
-                                    />
-                                  </div>
-                                  <div className="text-[10px] text-slate-500 mt-1 text-right">
-                                    Đạt {completionRate}% Target mở mới
-                                  </div>
-                                </div>
-
-                                {/* TC2 */}
-                                <div className="bg-blue-50/50 p-3 rounded-lg border border-blue-200/80">
-                                  <div className="flex items-center justify-between text-xs mb-1">
-                                    <span className="font-bold text-blue-900">TC2: Cơ Cấu SKU (30%)</span>
-                                    <span className="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200">
-                                      {rep.scoreTC2.toFixed(4)} đ
-                                    </span>
-                                  </div>
-                                  <div className="text-xs text-slate-600 mt-1 flex items-center justify-between">
-                                    <span>Phân bổ điểm bán SKU:</span>
-                                  </div>
-                                  <div className="grid grid-cols-3 gap-1 text-center font-mono text-xs mt-1.5">
-                                    <div className="bg-white py-1 rounded border border-blue-100 text-slate-700">
-                                      1 SKU: <strong>{rep.sku1}</strong>
-                                    </div>
-                                    <div className="bg-white py-1 rounded border border-blue-100 text-slate-700">
-                                      2-4 SKU: <strong>{rep.sku2_4}</strong>
-                                    </div>
-                                    <div className="bg-white py-1 rounded border border-blue-100 text-slate-700">
-                                      &gt;4 SKU: <strong>{rep.skuGt4}</strong>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* TC3 */}
-                                <div className="bg-emerald-50/50 p-3 rounded-lg border border-emerald-200/80">
-                                  <div className="flex items-center justify-between text-xs mb-1">
-                                    <span className="font-bold text-emerald-900">TC3: Doanh Số (10%)</span>
-                                    <span className="font-mono font-bold text-emerald-700 bg-white px-2 py-0.5 rounded border border-emerald-200">
-                                      {rep.scoreTC3.toFixed(4)} đ
-                                    </span>
-                                  </div>
-                                  <div className="text-xs text-slate-600 mt-1">
-                                    Doanh số: <strong className="font-mono text-slate-900">{formatVND(rep.revenue, isPrivateMode)}</strong>
-                                  </div>
-                                  <div className="text-xs text-slate-600 mt-1">
-                                    Tái phủ: <strong className="font-mono text-slate-900">{rep.reCover}</strong> điểm bán
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

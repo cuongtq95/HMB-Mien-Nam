@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { SalesRep } from '../types';
-import { formatVND } from '../utils/scoreCalculator';
+import { formatVND, formatScore } from '../utils/scoreCalculator';
 import {
   ResponsiveContainer,
   BarChart,
@@ -76,6 +76,21 @@ export const CompareModal: React.FC<CompareModalProps> = ({
     if (initialRepAId) setRepAId(initialRepAId);
     if (initialRepBId) setRepBId(initialRepBId);
   }, [initialRepAId, initialRepBId]);
+
+  // Lock body scroll & close on ESC
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -266,92 +281,100 @@ export const CompareModal: React.FC<CompareModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       id="compare-modal-backdrop"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="compare-modal-title"
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl overflow-hidden border border-slate-200 animate-fadeIn my-auto max-h-[92vh] flex flex-col"
+        className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-5xl overflow-hidden border-t sm:border border-slate-200 max-h-[94dvh] sm:max-h-[92vh] flex flex-col"
         id="compare-modal-card"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-red-600 flex items-center justify-center text-white shadow-xs">
-              <ArrowRightLeft className="w-5 h-5" />
+        <div className="bg-slate-900 text-white px-3.5 py-2.5 sm:p-5 flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-slate-800 shrink-0">
+          <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-red-700 flex items-center justify-center text-white shrink-0">
+              <ArrowRightLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
+            <div className="min-w-0">
+              <h2 id="compare-modal-title" className="text-base sm:text-lg font-bold flex flex-wrap items-center gap-2 leading-snug">
                 <span>So Sánh Trực Tiếp 2 Nhân Sự</span>
-                <span className="text-xs bg-red-500/20 text-red-300 font-normal px-2 py-0.5 rounded-full border border-red-500/30">
+                <span className="hidden sm:inline text-xs bg-red-900/70 text-red-100 font-semibold px-2 py-0.5 rounded-md border border-red-700">
                   Đối chiếu chỉ số
                 </span>
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-300 mt-0.5 leading-snug sm:leading-relaxed">
                 Đối chiếu 3 tiêu chí TC1, TC2, TC3, sản lượng mở mới, cơ cấu SKU và doanh số cạnh tranh
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-xl text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
             title="Đóng cửa sổ"
+            aria-label="Đóng cửa sổ"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Modal Body (Scrollable) */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 bg-slate-50/50">
+        <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1 bg-slate-50">
           {/* Employee Selectors & Quick Swapper */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+          <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-3">
               {/* Rep A Selector */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-red-600 flex items-center gap-1.5 uppercase tracking-wider">
-                  <span className="w-3 h-3 rounded-full bg-red-600 inline-block"></span>
-                  Nhân Viên A (Màu Đỏ):
+              <div className="space-y-1.5 min-w-0">
+                <label htmlFor="compare-rep-a" className="text-xs font-bold text-red-700 flex items-center gap-1.5 uppercase tracking-wider">
+                  <span className="w-3 h-3 rounded-full bg-red-700 inline-block shrink-0" />
+                  <span>Nhân Viên A (Màu Đỏ):</span>
                 </label>
                 <select
+                  id="compare-rep-a"
                   value={repAId}
                   onChange={(e) => setRepAId(e.target.value)}
-                  className="w-full bg-red-50/50 border-2 border-red-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-800 focus:outline-hidden focus:border-red-600 transition-all cursor-pointer"
+                  className="w-full min-h-[44px] bg-red-50/50 border border-red-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-900 focus:border-red-700 transition-colors cursor-pointer"
                 >
                   {sortedReps.map((r) => (
                     <option key={`a-${r.id}`} value={r.id}>
-                      #{r.currentRank} - {r.name} ({r.territory} • {r.region}) - {r.totalScore.toFixed(4)} đ
+                      #{r.currentRank} - {r.name} ({r.territory} • {r.region}) - {formatScore(r.totalScore, 4)} đ
                     </option>
                   ))}
                 </select>
               </div>
 
               {/* Swap Button */}
-              <div className="flex flex-col items-center justify-center pt-2 md:pt-5">
+              <div className="flex flex-col items-center justify-center pt-1 md:pt-5">
                 <button
+                  type="button"
                   onClick={handleSwap}
-                  className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all active:scale-95 shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition-colors active:scale-95 cursor-pointer flex items-center gap-1.5 text-xs font-bold"
                   title="Đổi vị trí A và B"
                 >
-                  <ArrowRightLeft className="w-4 h-4 text-slate-600" />
-                  <span className="md:hidden">Đổi vị trí</span>
+                  <ArrowRightLeft className="w-4 h-4 text-slate-700 shrink-0" />
+                  <span className="md:hidden">Đổi vị trí A ↔ B</span>
                 </button>
               </div>
 
               {/* Rep B Selector */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-blue-600 flex items-center gap-1.5 uppercase tracking-wider">
-                  <span className="w-3 h-3 rounded-full bg-blue-600 inline-block"></span>
-                  Nhân Viên B (Màu Xanh):
+              <div className="space-y-1.5 min-w-0">
+                <label htmlFor="compare-rep-b" className="text-xs font-bold text-blue-700 flex items-center gap-1.5 uppercase tracking-wider">
+                  <span className="w-3 h-3 rounded-full bg-blue-700 inline-block shrink-0" />
+                  <span>Nhân Viên B (Màu Xanh):</span>
                 </label>
                 <select
+                  id="compare-rep-b"
                   value={repBId}
                   onChange={(e) => setRepBId(e.target.value)}
-                  className="w-full bg-blue-50/50 border-2 border-blue-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-800 focus:outline-hidden focus:border-blue-600 transition-all cursor-pointer"
+                  className="w-full min-h-[44px] bg-blue-50/50 border border-blue-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-900 focus:border-blue-700 transition-colors cursor-pointer"
                 >
                   {sortedReps.map((r) => (
                     <option key={`b-${r.id}`} value={r.id}>
-                      #{r.currentRank} - {r.name} ({r.territory} • {r.region}) - {r.totalScore.toFixed(4)} đ
+                      #{r.currentRank} - {r.name} ({r.territory} • {r.region}) - {formatScore(r.totalScore, 4)} đ
                     </option>
                   ))}
                 </select>
@@ -359,22 +382,24 @@ export const CompareModal: React.FC<CompareModalProps> = ({
             </div>
 
             {/* Quick Benchmark Chips */}
-            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 text-xs">
-              <span className="text-slate-400 font-medium">Gợi ý đối chiếu nhanh:</span>
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+              <span className="text-slate-600 font-semibold">Gợi ý đối chiếu nhanh:</span>
               <button
+                type="button"
                 onClick={handleSelectTop1AsB}
-                className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold hover:bg-amber-100 transition-colors cursor-pointer flex items-center gap-1 text-[11px]"
+                className="min-h-[38px] px-3 py-1.5 rounded-lg bg-amber-50 text-amber-950 border border-amber-300 font-bold hover:bg-amber-100 transition-colors cursor-pointer flex items-center gap-1.5 text-xs whitespace-normal text-left"
               >
-                <Trophy className="w-3 h-3 text-amber-600" />
-                Đối chiếu với Quán Quân (#1 {sortedReps[0]?.name})
+                <Trophy className="w-3.5 h-3.5 text-amber-800 shrink-0" />
+                <span>Đối chiếu với Quán Quân (#1 {sortedReps[0]?.name})</span>
               </button>
               {repA.currentRank > 1 && (
                 <button
+                  type="button"
                   onClick={handleSelectNextRank}
-                  className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold hover:bg-slate-200 transition-colors cursor-pointer flex items-center gap-1 text-[11px]"
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 border border-slate-300 font-semibold hover:bg-slate-200 transition-colors cursor-pointer flex items-center gap-1.5 text-xs whitespace-normal text-left"
                 >
-                  <TrendingUp className="w-3 h-3 text-emerald-600" />
-                  Đối chiếu với người xếp trên liền kề (#{repA.currentRank - 1})
+                  <TrendingUp className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <span>Đối chiếu với người xếp trên liền kề (#{repA.currentRank - 1})</span>
                 </button>
               )}
             </div>
@@ -383,67 +408,65 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           {/* Side-by-Side Head-to-Head Hero Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Card Rep A */}
-            <div className="bg-white rounded-2xl p-4 sm:p-5 border-2 border-red-200 shadow-sm relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-red-100/50 rounded-full blur-xl pointer-events-none -mr-8 -mt-8" />
-              <div className="flex items-start justify-between gap-3 relative">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-red-600 text-white font-black text-base flex flex-col items-center justify-center shadow-md">
-                    <span className="text-[10px] uppercase font-bold opacity-80 leading-none">Hạng</span>
-                    <span className="text-lg leading-none mt-0.5">#{repA.currentRank}</span>
+            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-red-200">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <div className="w-12 h-12 rounded-xl bg-red-700 text-white font-black flex flex-col items-center justify-center shrink-0">
+                    <span className="text-xs font-bold leading-none">#{repA.currentRank}</span>
                   </div>
-                  <div>
-                    <h3 className="font-extrabold text-slate-900 text-base sm:text-lg flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-extrabold text-slate-900 text-base sm:text-lg flex flex-wrap items-center gap-1.5 leading-snug break-words">
                       <span>{repA.name}</span>
                       {repA.currentRank === 1 && (
-                        <Sparkles className="w-4 h-4 text-amber-500 fill-amber-400" />
+                        <Sparkles className="w-4 h-4 text-amber-700 shrink-0" />
                       )}
                     </h3>
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      <span className="font-medium text-slate-700">{repA.territory}</span> • {repA.region}
+                    <div className="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">
+                      <span className="font-semibold text-slate-800">{repA.territory}</span> · {repA.region}
                     </div>
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <div className="text-[11px] font-bold text-red-600 uppercase">Điểm Thi Đua</div>
-                  <div className="text-xl sm:text-2xl font-black font-mono text-red-700">
-                    {repA.totalScore.toFixed(4)} <span className="text-xs font-semibold">đ</span>
+                <div className="text-left sm:text-right shrink-0">
+                  <div className="text-xs font-bold text-red-700 uppercase">Điểm Thi Đua</div>
+                  <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-red-800">
+                    {formatScore(repA.totalScore, 4)} <span className="text-xs font-semibold">đ</span>
                   </div>
                 </div>
               </div>
 
-              {/* Quick Highlights Strip A */}
-              <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-100 text-center text-xs">
-                <div className="bg-red-50/60 p-2 rounded-xl border border-red-100">
-                  <span className="text-[10px] text-slate-500 block">
+              {/* Quick Highlights Strip A (1-col on narrow mobile, 3-col on sm+ so numbers never truncate) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-100 text-left sm:text-center text-xs">
+                <div className="bg-red-50/60 p-2.5 rounded-xl border border-red-200/80 min-w-0">
+                  <span className="text-xs text-slate-600 font-semibold block">
                     {isD2 ? 'Điểm Doanh số' : 'TC1 (Mở Mới)'}
                   </span>
-                  <span className="font-mono font-bold text-red-700 text-sm">
-                    {repA.scoreTC1.toFixed(4)} đ
+                  <span className="font-mono tabular-nums font-bold text-red-800 text-sm block mt-0.5">
+                    {formatScore(repA.scoreTC1, 4)} đ
                   </span>
-                  <span className="text-[10px] text-slate-600 block mt-0.5 truncate font-mono">
+                  <span className="text-xs text-slate-700 block mt-0.5 font-mono tabular-nums break-words">
                     {isD2 ? formatVND(repA.revenue, isPrivateMode) : `${repA.openNew}/${repA.targetTotal} (${repACompletion}%)`}
                   </span>
                 </div>
-                <div className="bg-red-50/60 p-2 rounded-xl border border-red-100">
-                  <span className="text-[10px] text-slate-500 block">
+                <div className="bg-red-50/60 p-2.5 rounded-xl border border-red-200/80 min-w-0">
+                  <span className="text-xs text-slate-600 font-semibold block">
                     {isD2 ? 'Điểm Độ phủ' : 'TC2 (Cơ Cấu SKU)'}
                   </span>
-                  <span className="font-mono font-bold text-red-700 text-sm">
-                    {repA.scoreTC2.toFixed(4)} đ
+                  <span className="font-mono tabular-nums font-bold text-red-800 text-sm block mt-0.5">
+                    {formatScore(repA.scoreTC2, 4)} đ
                   </span>
-                  <span className="text-[10px] text-slate-600 block mt-0.5">
+                  <span className="text-xs text-slate-700 block mt-0.5 font-mono tabular-nums break-words">
                     {isD2 ? `MM ${repA.openNew}/${repA.targetTotal} · TP ${repA.reCover}` : `${repA.sku1} | ${repA.sku2_4} | ${repA.skuGt4}`}
                   </span>
                 </div>
-                <div className="bg-red-50/60 p-2 rounded-xl border border-red-100">
-                  <span className="text-[10px] text-slate-500 block">
+                <div className="bg-red-50/60 p-2.5 rounded-xl border border-red-200/80 min-w-0">
+                  <span className="text-xs text-slate-600 font-semibold block">
                     {isD2 ? 'Điểm SKU' : 'TC3 (Doanh Số)'}
                   </span>
-                  <span className="font-mono font-bold text-red-700 text-sm">
-                    {repA.scoreTC3.toFixed(4)} đ
+                  <span className="font-mono tabular-nums font-bold text-red-800 text-sm block mt-0.5">
+                    {formatScore(repA.scoreTC3, 4)} đ
                   </span>
-                  <span className="text-[10px] text-slate-600 block mt-0.5 truncate font-mono">
+                  <span className="text-xs text-slate-700 block mt-0.5 font-mono tabular-nums break-words">
                     {isD2 ? `MM ${repA.skuOpenNew ?? 0} | TP ${repA.skuReCover ?? 0}` : formatVND(repA.revenue, isPrivateMode)}
                   </span>
                 </div>
@@ -451,67 +474,65 @@ export const CompareModal: React.FC<CompareModalProps> = ({
             </div>
 
             {/* Card Rep B */}
-            <div className="bg-white rounded-2xl p-4 sm:p-5 border-2 border-blue-200 shadow-sm relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-blue-100/50 rounded-full blur-xl pointer-events-none -mr-8 -mt-8" />
-              <div className="flex items-start justify-between gap-3 relative">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white font-black text-base flex flex-col items-center justify-center shadow-md">
-                    <span className="text-[10px] uppercase font-bold opacity-80 leading-none">Hạng</span>
-                    <span className="text-lg leading-none mt-0.5">#{repB.currentRank}</span>
+            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-blue-200">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <div className="w-12 h-12 rounded-xl bg-blue-700 text-white font-black flex flex-col items-center justify-center shrink-0">
+                    <span className="text-xs font-bold leading-none">#{repB.currentRank}</span>
                   </div>
-                  <div>
-                    <h3 className="font-extrabold text-slate-900 text-base sm:text-lg flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-extrabold text-slate-900 text-base sm:text-lg flex flex-wrap items-center gap-1.5 leading-snug break-words">
                       <span>{repB.name}</span>
                       {repB.currentRank === 1 && (
-                        <Sparkles className="w-4 h-4 text-amber-500 fill-amber-400" />
+                        <Sparkles className="w-4 h-4 text-amber-700 shrink-0" />
                       )}
                     </h3>
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      <span className="font-medium text-slate-700">{repB.territory}</span> • {repB.region}
+                    <div className="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">
+                      <span className="font-semibold text-slate-800">{repB.territory}</span> · {repB.region}
                     </div>
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <div className="text-[11px] font-bold text-blue-600 uppercase">Điểm Thi Đua</div>
-                  <div className="text-xl sm:text-2xl font-black font-mono text-blue-700">
-                    {repB.totalScore.toFixed(4)} <span className="text-xs font-semibold">đ</span>
+                <div className="text-left sm:text-right shrink-0">
+                  <div className="text-xs font-bold text-blue-700 uppercase">Điểm Thi Đua</div>
+                  <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-blue-800">
+                    {formatScore(repB.totalScore, 4)} <span className="text-xs font-semibold">đ</span>
                   </div>
                 </div>
               </div>
 
               {/* Quick Highlights Strip B */}
-              <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-100 text-center text-xs">
-                <div className="bg-blue-50/60 p-2 rounded-xl border border-blue-100">
-                  <span className="text-[10px] text-slate-500 block">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-100 text-left sm:text-center text-xs">
+                <div className="bg-blue-50/60 p-2.5 rounded-xl border border-blue-200/80 min-w-0">
+                  <span className="text-xs text-slate-600 font-semibold block">
                     {isD2 ? 'Điểm Doanh số' : 'TC1 (Mở Mới)'}
                   </span>
-                  <span className="font-mono font-bold text-blue-700 text-sm">
-                    {repB.scoreTC1.toFixed(4)} đ
+                  <span className="font-mono tabular-nums font-bold text-blue-800 text-sm block mt-0.5">
+                    {formatScore(repB.scoreTC1, 4)} đ
                   </span>
-                  <span className="text-[10px] text-slate-600 block mt-0.5 truncate font-mono">
+                  <span className="text-xs text-slate-700 block mt-0.5 font-mono tabular-nums break-words">
                     {isD2 ? formatVND(repB.revenue, isPrivateMode) : `${repB.openNew}/${repB.targetTotal} (${repBCompletion}%)`}
                   </span>
                 </div>
-                <div className="bg-blue-50/60 p-2 rounded-xl border border-blue-100">
-                  <span className="text-[10px] text-slate-500 block">
+                <div className="bg-blue-50/60 p-2.5 rounded-xl border border-blue-200/80 min-w-0">
+                  <span className="text-xs text-slate-600 font-semibold block">
                     {isD2 ? 'Điểm Độ phủ' : 'TC2 (Cơ Cấu SKU)'}
                   </span>
-                  <span className="font-mono font-bold text-blue-700 text-sm">
-                    {repB.scoreTC2.toFixed(4)} đ
+                  <span className="font-mono tabular-nums font-bold text-blue-800 text-sm block mt-0.5">
+                    {formatScore(repB.scoreTC2, 4)} đ
                   </span>
-                  <span className="text-[10px] text-slate-600 block mt-0.5">
+                  <span className="text-xs text-slate-700 block mt-0.5 font-mono tabular-nums break-words">
                     {isD2 ? `MM ${repB.openNew}/${repB.targetTotal} · TP ${repB.reCover}` : `${repB.sku1} | ${repB.sku2_4} | ${repB.skuGt4}`}
                   </span>
                 </div>
-                <div className="bg-blue-50/60 p-2 rounded-xl border border-blue-100">
-                  <span className="text-[10px] text-slate-500 block">
+                <div className="bg-blue-50/60 p-2.5 rounded-xl border border-blue-200/80 min-w-0">
+                  <span className="text-xs text-slate-600 font-semibold block">
                     {isD2 ? 'Điểm SKU' : 'TC3 (Doanh Số)'}
                   </span>
-                  <span className="font-mono font-bold text-blue-700 text-sm">
-                    {repB.scoreTC3.toFixed(4)} đ
+                  <span className="font-mono tabular-nums font-bold text-blue-800 text-sm block mt-0.5">
+                    {formatScore(repB.scoreTC3, 4)} đ
                   </span>
-                  <span className="text-[10px] text-slate-600 block mt-0.5 truncate font-mono">
+                  <span className="text-xs text-slate-700 block mt-0.5 font-mono tabular-nums break-words">
                     {isD2 ? `MM ${repB.skuOpenNew ?? 0} | TP ${repB.skuReCover ?? 0}` : formatVND(repB.revenue, isPrivateMode)}
                   </span>
                 </div>
@@ -520,36 +541,36 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           </div>
 
           {/* Delta Gap Banner */}
-          <div className="bg-slate-900 text-white rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+          <div className="bg-slate-900 text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0">
                 <Flame className="w-4 h-4" />
               </div>
-              <div className="text-xs">
-                <span className="font-bold text-slate-200">
+              <div className="text-xs sm:text-sm min-w-0">
+                <div className="font-bold text-slate-100 break-words">
                   {scoreDiff > 0 ? (
                     <>
-                      <strong className="text-red-400">{repA.name}</strong> đang dẫn trước{' '}
-                      <strong className="text-blue-400">{repB.name}</strong>
+                      <strong className="text-red-300">{repA.name}</strong> đang dẫn trước{' '}
+                      <strong className="text-blue-300">{repB.name}</strong>
                     </>
                   ) : scoreDiff < 0 ? (
                     <>
-                      <strong className="text-blue-400">{repB.name}</strong> đang dẫn trước{' '}
-                      <strong className="text-red-400">{repA.name}</strong>
+                      <strong className="text-blue-300">{repB.name}</strong> đang dẫn trước{' '}
+                      <strong className="text-red-300">{repA.name}</strong>
                     </>
                   ) : (
                     <>Hai nhân sự đang bằng điểm số thi đua!</>
                   )}
-                </span>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Chênh lệch tổng điểm: <strong className="text-amber-400 font-mono">{Math.abs(scoreDiff).toFixed(4)} đ</strong> | 
-                  Chênh lệch mở mới: <strong className="text-white font-mono">{Math.abs(openNewDiff)} điểm bán</strong>
+                </div>
+                <p className="text-xs text-slate-300 mt-1 break-words">
+                  Chênh lệch tổng điểm: <strong className="text-amber-300 font-mono tabular-nums">{Math.abs(scoreDiff).toFixed(4)} đ</strong> ·
+                  Chênh lệch mở mới: <strong className="text-white font-mono tabular-nums">{Math.abs(openNewDiff)} điểm bán</strong>
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-end sm:self-center">
-              <span className="text-xs font-mono font-bold bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
+            <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+              <span className="text-xs font-mono tabular-nums font-bold bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
                 Δ = {scoreDiff >= 0 ? `+${scoreDiff.toFixed(4)}` : scoreDiff.toFixed(4)} đ
               </span>
             </div>
@@ -566,46 +587,50 @@ export const CompareModal: React.FC<CompareModalProps> = ({
               </div>
 
               {/* Chart Subtabs */}
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
+              <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
                 <button
+                  type="button"
                   onClick={() => setChartView('scores')}
-                  className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-normal text-center ${
                     chartView === 'scores'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 border border-slate-200'
+                      : 'text-slate-700 hover:text-slate-900'
                   }`}
                 >
-                  3 Tiêu Chí & Tổng Điểm
+                  3 Tiêu Chí &amp; Tổng Điểm
                 </button>
                 <button
+                  type="button"
                   onClick={() => setChartView('volume')}
-                  className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-normal text-center ${
                     chartView === 'volume'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 border border-slate-200'
+                      : 'text-slate-700 hover:text-slate-900'
                   }`}
                 >
-                  Mở Mới & Target
+                  Mở Mới &amp; Target
                 </button>
                 <button
+                  type="button"
                   onClick={() => setChartView('sku')}
-                  className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-normal text-center ${
                     chartView === 'sku'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 border border-slate-200'
+                      : 'text-slate-700 hover:text-slate-900'
                   }`}
                 >
                   Cơ Cấu SKU
                 </button>
                 <button
+                  type="button"
                   onClick={() => setChartView('radar')}
-                  className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-normal text-center ${
                     chartView === 'radar'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 border border-slate-200'
+                      : 'text-slate-700 hover:text-slate-900'
                   }`}
                 >
-                  Radar Năng Lực
+                  Biểu Đồ Năng Lực
                 </button>
               </div>
             </div>
@@ -648,7 +673,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                         dataKey="repAValue"
                         position="top"
                         formatter={(v: any) => Number(v).toFixed(3)}
-                        style={{ fill: '#B91C1C', fontSize: 10, fontWeight: 700 }}
+                        style={{ fill: '#B91C1C', fontSize: 12, fontWeight: 700 }}
                       />
                     </Bar>
                     <Bar dataKey="repBValue" name={repBLabel} fill={COLOR_B} radius={[6, 6, 0, 0]} maxBarSize={45}>
@@ -656,7 +681,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                         dataKey="repBValue"
                         position="top"
                         formatter={(v: any) => Number(v).toFixed(3)}
-                        style={{ fill: '#1D4ED8', fontSize: 10, fontWeight: 700 }}
+                        style={{ fill: '#1D4ED8', fontSize: 12, fontWeight: 700 }}
                       />
                     </Bar>
                   </BarChart>
@@ -757,8 +782,8 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                 <ResponsiveContainer width="100%" height="100%">
                   <RadarChart outerRadius={90} data={radarChartData}>
                     <PolarGrid stroke="#CBD5E1" />
-                    <PolarAngleAxis dataKey="subject" tick={{ fontSize: 11, fill: '#334155', fontWeight: 600 }} />
-                    <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 9 }} />
+                    <PolarAngleAxis dataKey="subject" tick={{ fontSize: 12, fill: '#334155', fontWeight: 600 }} />
+                    <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 12 }} />
                     <Radar
                       name={repA.name}
                       dataKey={repA.name}
@@ -782,49 +807,51 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           </div>
 
           {/* Detailed Side-by-Side Comparison Matrix */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="bg-slate-100 p-3.5 sm:p-4 border-b border-slate-200 flex items-center justify-between">
-              <h4 className="text-xs sm:text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                <Target className="w-4 h-4 text-red-600" />
-                <span>Bảng Đối Chiếu Chi Tiết Từng Chỉ Số (Scorecard Matrix)</span>
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-slate-100 p-3.5 sm:p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <Target className="w-4 h-4 text-red-700 shrink-0" />
+                <span>Bảng Đối Chiếu Chi Tiết Từng Chỉ Số</span>
               </h4>
-              <span className="text-[11px] text-slate-500 hidden sm:inline">
-                Huy hiệu <span className="text-emerald-600 font-bold">Vượt trội</span> đánh dấu chỉ số cao hơn
+              <span className="text-xs text-slate-600 hidden sm:inline">
+                Huy hiệu <span className="text-emerald-700 font-bold">Vượt trội</span> đánh dấu chỉ số cao hơn
               </span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 uppercase text-[11px]">
+              <table className="w-full text-xs sm:text-sm text-left min-w-[540px]">
+                <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 uppercase text-xs">
                   <tr>
-                    <th className="py-3 px-4 w-1/3">Chỉ Số Đánh Giá</th>
-                    <th className="py-3 px-4 text-center w-1/3 text-red-700 bg-red-50/40">
+                    <th scope="col" className="py-3 px-4 w-1/3">Chỉ Số Đánh Giá</th>
+                    <th scope="col" className="py-3 px-4 text-center w-1/3 text-red-800 bg-red-50/50">
                       {repA.name} (#{repA.currentRank})
                     </th>
-                    <th className="py-3 px-4 text-center w-1/3 text-blue-700 bg-blue-50/40">
+                    <th scope="col" className="py-3 px-4 text-center w-1/3 text-blue-800 bg-blue-50/50">
                       {repB.name} (#{repB.currentRank})
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {/* Total Score */}
-                  <tr className="bg-amber-50/40 font-bold">
-                    <td className="py-3 px-4 text-slate-900 font-black flex items-center gap-1.5">
-                      <Trophy className="w-4 h-4 text-amber-500" />
-                      <span>ĐIỂM THI ĐUA TỔNG</span>
+                  <tr className="bg-amber-50/50 font-bold">
+                    <td className="py-3 px-4 text-slate-900 font-black">
+                      <div className="flex items-center gap-1.5">
+                        <Trophy className="w-4 h-4 text-amber-700 shrink-0" />
+                        <span>ĐIỂM THI ĐUA TỔNG</span>
+                      </div>
                     </td>
-                    <td className="py-3 px-4 text-center font-mono text-sm bg-red-50/20">
-                      <span className="text-red-700 font-black">{repA.totalScore.toFixed(4)} đ</span>
+                    <td className="py-3 px-4 text-center font-mono tabular-nums text-sm bg-red-50/20">
+                      <span className="text-red-800 font-black">{formatScore(repA.totalScore, 4)} đ</span>
                       {scoreDiff > 0 && (
-                        <span className="ml-1 text-[10px] text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded-full inline-block font-bold">
+                        <span className="ml-1.5 text-xs text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md inline-block font-bold">
                           +{scoreDiff.toFixed(4)}
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-center font-mono text-sm bg-blue-50/20">
-                      <span className="text-blue-700 font-black">{repB.totalScore.toFixed(4)} đ</span>
+                    <td className="py-3 px-4 text-center font-mono tabular-nums text-sm bg-blue-50/20">
+                      <span className="text-blue-800 font-black">{formatScore(repB.totalScore, 4)} đ</span>
                       {scoreDiff < 0 && (
-                        <span className="ml-1 text-[10px] text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded-full inline-block font-bold">
+                        <span className="ml-1.5 text-xs text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md inline-block font-bold">
                           +{Math.abs(scoreDiff).toFixed(4)}
                         </span>
                       )}
@@ -834,36 +861,36 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                   {/* TC1 Breakdown */}
                   <tr>
                     <td className="py-2.5 px-4 font-semibold text-slate-800">
-                      <div className="flex items-center gap-1 text-red-700 font-bold">
-                        <span>{isD2 ? '1. Điểm Doanh số (TC1)' : '1. Điểm TC1 - Mở Mới (60%)'}</span>
+                      <div className="text-red-800 font-bold">
+                        {isD2 ? '1. Điểm Doanh số (TC1)' : '1. Điểm TC1 - Mở Mới (60%)'}
                       </div>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-xs text-slate-600 block mt-0.5">
                         {isD2
                           ? 'Công thức: ((DS MM + DS TP) / (Target * 2.5tr)) * 40%'
                           : 'Công thức: (Mở mới / Target) * 60%'}
                       </span>
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono font-bold text-red-700">
-                      {repA.scoreTC1.toFixed(4)} đ
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums font-bold text-red-800">
+                      {formatScore(repA.scoreTC1, 4)} đ
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono font-bold text-blue-700">
-                      {repB.scoreTC1.toFixed(4)} đ
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums font-bold text-blue-800">
+                      {formatScore(repB.scoreTC1, 4)} đ
                     </td>
                   </tr>
 
                   {/* Open New / Revenue details */}
-                  <tr className="bg-slate-50/40">
+                  <tr className="bg-slate-50/60">
                     <td className="py-2.5 px-4 text-slate-700 pl-6">
                       {isD2 ? '• Tổng Doanh số (MM + TP)' : '• Thực hiện Mở mới / Target'}
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono">
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums">
                       {isD2 ? (
                         <strong className="text-slate-900">{formatVND(repA.revenue, isPrivateMode)}</strong>
                       ) : (
                         <><strong>{repA.openNew}</strong> / {repA.targetTotal} điểm ({repACompletion}%)</>
                       )}
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono">
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums">
                       {isD2 ? (
                         <strong className="text-slate-900">{formatVND(repB.revenue, isPrivateMode)}</strong>
                       ) : (
@@ -875,34 +902,34 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                   {/* TC2 Breakdown */}
                   <tr>
                     <td className="py-2.5 px-4 font-semibold text-slate-800">
-                      <div className="flex items-center gap-1 text-blue-700 font-bold">
-                        <span>{isD2 ? '2. Điểm Độ phủ (TC2)' : '2. Điểm TC2 - Cơ Cấu SKU (30%)'}</span>
+                      <div className="text-blue-800 font-bold">
+                        {isD2 ? '2. Điểm Độ phủ (TC2)' : '2. Điểm TC2 - Cơ Cấu SKU (30%)'}
                       </div>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-xs text-slate-600 block mt-0.5">
                         {isD2
-                          ? 'Công thức: (KH MM / Target) * 30% + (KH TP / Target) * 0,2%'
+                          ? 'Công thức: [(KH MM / Target × 60%) + (KH TP / Target × 40%)] × 50%'
                           : 'Công thức: (Hệ số SKU / Mở mới) * 30%'}
                       </span>
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono font-bold text-red-700">
-                      {repA.scoreTC2.toFixed(4)} đ
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums font-bold text-red-800">
+                      {formatScore(repA.scoreTC2, 4)} đ
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono font-bold text-blue-700">
-                      {repB.scoreTC2.toFixed(4)} đ
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums font-bold text-blue-800">
+                      {formatScore(repB.scoreTC2, 4)} đ
                     </td>
                   </tr>
 
                   {/* Coverage / SKU Details */}
-                  <tr className="bg-slate-50/40">
+                  <tr className="bg-slate-50/60">
                     <td className="py-2.5 px-4 text-slate-700 pl-6">
                       {isD2 ? '• KH Mở mới / Target & KH Tái phủ' : '• Phân bổ SKU (1 | 2-4 | >4)'}
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono">
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums">
                       {isD2
                         ? `${repA.openNew}/${repA.targetTotal} (${repACompletion}%) · TP: ${repA.reCover}`
                         : `${repA.sku1} | ${repA.sku2_4} | ${repA.skuGt4} (Hệ số: ${repASkuFactor.toFixed(1)})`}
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono">
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums">
                       {isD2
                         ? `${repB.openNew}/${repB.targetTotal} (${repBCompletion}%) · TP: ${repB.reCover}`
                         : `${repB.sku1} | ${repB.sku2_4} | ${repB.skuGt4} (Hệ số: ${repBSkuFactor.toFixed(1)})`}
@@ -912,34 +939,34 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                   {/* TC3 Breakdown */}
                   <tr>
                     <td className="py-2.5 px-4 font-semibold text-slate-800">
-                      <div className="flex items-center gap-1 text-emerald-700 font-bold">
-                        <span>{isD2 ? '3. Điểm SKU (TC3)' : '3. Điểm TC3 - Doanh Số (10%)'}</span>
+                      <div className="text-emerald-800 font-bold">
+                        {isD2 ? '3. Điểm SKU (TC3)' : '3. Điểm TC3 - Doanh Số (10%)'}
                       </div>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-xs text-slate-600 block mt-0.5">
                         {isD2
-                          ? 'Công thức: min((Tổng SKU / Tổng KH) * 5%, 12%)'
+                          ? 'Công thức: min((Tổng SKU / Tổng KH) / 2, 120%) × 10%'
                           : 'Công thức: (Doanh số / (Target * 1.4tr)) * 10%'}
                       </span>
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono font-bold text-red-700">
-                      {repA.scoreTC3.toFixed(4)} đ
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums font-bold text-red-800">
+                      {formatScore(repA.scoreTC3, 4)} đ
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono font-bold text-blue-700">
-                      {repB.scoreTC3.toFixed(4)} đ
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums font-bold text-blue-800">
+                      {formatScore(repB.scoreTC3, 4)} đ
                     </td>
                   </tr>
 
                   {/* SKU / Revenue Details */}
-                  <tr className="bg-slate-50/40">
+                  <tr className="bg-slate-50/60">
                     <td className="py-2.5 px-4 text-slate-700 pl-6">
                       {isD2 ? '• SKU Mở mới / SKU Tái phủ' : '• Doanh số thực hiện (VNĐ)'}
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono font-semibold text-slate-900">
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums font-semibold text-slate-900">
                       {isD2
                         ? `${repA.skuOpenNew ?? 0} MM / ${repA.skuReCover ?? 0} TP`
                         : formatVND(repA.revenue, isPrivateMode)}
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono font-semibold text-slate-900">
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums font-semibold text-slate-900">
                       {isD2
                         ? `${repB.skuOpenNew ?? 0} MM / ${repB.skuReCover ?? 0} TP`
                         : formatVND(repB.revenue, isPrivateMode)}
@@ -951,12 +978,12 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                     <td className="py-2.5 px-4 text-slate-700 pl-6">
                       {isD2 ? '• Chi tiết DS Mở mới / DS Tái phủ' : '• Tái phủ điểm bán cũ'}
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono">
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums">
                       {isD2
                         ? `${formatVND(repA.revenueOpenNew ?? 0, isPrivateMode)} / ${formatVND(repA.revenueReCover ?? 0, isPrivateMode)}`
                         : `${repA.reCover} điểm bán`}
                     </td>
-                    <td className="py-2.5 px-4 text-center font-mono">
+                    <td className="py-2.5 px-4 text-center font-mono tabular-nums">
                       {isD2
                         ? `${formatVND(repB.revenueOpenNew ?? 0, isPrivateMode)} / ${formatVND(repB.revenueReCover ?? 0, isPrivateMode)}`
                         : `${repB.reCover} điểm bán`}
@@ -969,18 +996,17 @@ export const CompareModal: React.FC<CompareModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="bg-slate-100 p-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          <div className="text-xs text-slate-500">
+        <div className="bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-4 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
+          <div className="text-xs text-slate-600">
             Dữ liệu được cập nhật và đồng bộ theo thời gian thực từ cơ sở dữ liệu HMB Miền Nam
           </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <button
-              onClick={onClose}
-              className="flex-1 sm:flex-none px-5 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs transition-colors cursor-pointer"
-            >
-              Đóng
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] sm:min-h-[40px] px-5 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs sm:text-sm transition-colors cursor-pointer shrink-0"
+          >
+            Đóng
+          </button>
         </div>
       </div>
     </div>

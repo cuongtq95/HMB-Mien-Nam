@@ -46,11 +46,11 @@ export const Logo: React.FC<LogoProps> = ({
   };
 
   const subTextSizes = {
-    xs: 'text-[8px] tracking-[0.2em]',
-    sm: 'text-[9px] tracking-[0.25em]',
-    md: 'text-[11px] tracking-[0.3em]',
-    lg: 'text-[15px] tracking-[0.35em]',
-    xl: 'text-[18px] tracking-[0.4em]',
+    xs: 'text-xs tracking-[0.15em]',
+    sm: 'text-xs tracking-[0.2em]',
+    md: 'text-xs tracking-[0.25em]',
+    lg: 'text-[15px] tracking-[0.3em]',
+    xl: 'text-[18px] tracking-[0.35em]',
   };
 
   const handleImageError = () => {

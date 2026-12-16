@@ -3,6 +3,7 @@ import { Loader2, Sparkles, Database } from 'lucide-react';
 import { motion } from 'motion/react';
 
 import { CampaignType } from '../types';
+import { CAMPAIGN_CONFIG } from '../config/campaigns';
 
 interface SkeletonLoadingProps {
   campaign?: CampaignType;
@@ -43,33 +44,21 @@ export const SkeletonLoading: React.FC<SkeletonLoadingProps> = ({
               <span className="font-bold text-slate-900 text-xs sm:text-sm">
                 {message}
               </span>
-              <span className="relative flex h-2 w-2">
-                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                  isNebiolina ? 'bg-amber-400' : 'bg-red-400'
-                }`} />
-                <span className={`relative inline-flex rounded-full h-2 w-2 ${
-                  isNebiolina ? 'bg-amber-500' : 'bg-red-500'
-                }`} />
-              </span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-0.5 font-medium flex items-center gap-1.5">
-              <Database className="w-3 h-3 text-slate-400 shrink-0" />
+            <p className="text-xs text-slate-600 mt-0.5 font-medium flex items-center gap-1.5">
+              <Database className="w-3.5 h-3.5 text-slate-600 shrink-0" />
               <span>Đang kết nối API Google Sheets • Đang tính điểm xếp hạng & điều kiện xét giải...</span>
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 text-xs shrink-0 self-end sm:self-auto">
-          <span className={`px-2.5 py-1 rounded-lg font-bold text-[11px] border ${
+          <span className={`px-2.5 py-1 rounded-lg font-bold text-xs border ${
             isNebiolina 
               ? 'bg-amber-100/70 text-amber-900 border-amber-300' 
               : 'bg-slate-100 text-slate-700 border-slate-200'
           }`}>
-            {isNebiolina
-              ? 'Nhóm hàng: Nebiolina'
-              : isD2
-              ? 'Chiến dịch: Đợt 2 (1/11–31/12)'
-              : 'Chiến dịch: T8 - T10'}
+            {CAMPAIGN_CONFIG[campaign].skeletonBadge}
           </span>
         </div>
       </div>
@@ -199,10 +188,10 @@ export const SkeletonLoading: React.FC<SkeletonLoadingProps> = ({
         <>
           {/* Key Metrics Overview Skeleton */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 animate-pulse">
-            <div className="lg:col-span-1 bg-red-600/90 rounded-3xl p-6 space-y-4">
-              <div className="h-4 w-32 bg-red-400 rounded" />
-              <div className="h-10 w-44 bg-white/70 rounded-xl" />
-              <div className="h-3 w-full bg-red-400 rounded" />
+            <div className="lg:col-span-1 bg-slate-900 rounded-2xl p-6 space-y-4">
+              <div className="h-4 w-32 bg-slate-700 rounded" />
+              <div className="h-10 w-44 bg-slate-600 rounded-xl" />
+              <div className="h-3 w-full bg-slate-700 rounded" />
             </div>
             <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[1, 2].map((i) => (

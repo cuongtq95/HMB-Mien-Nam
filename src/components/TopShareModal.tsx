@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Share2, Download, Trophy, MapPin, Globe, Award } from 'lucide-react';
+import { X, Share2, Download, Trophy, MapPin, Globe, Award, Info } from 'lucide-react';
 import { SalesRep, NebiolinaRep } from '../types';
 import {
   TopShareTarget,
@@ -24,12 +24,15 @@ interface TopShareModalProps {
 }
 
 const STANDARD_REGIONS: { id: string; label: string }[] = [
-  { id: 'Hồ Chí Minh 1', label: 'TP.HCM 1' },
-  { id: 'Hồ Chí Minh 2', label: 'TP.HCM 2' },
+  { id: 'Hồ Chí Minh 1', label: 'Hồ Chí Minh 1' },
+  { id: 'Hồ Chí Minh 2', label: 'Hồ Chí Minh 2' },
   { id: 'Miền Trung', label: 'Miền Trung' },
   { id: 'Miền Tây', label: 'Miền Tây' },
-  { id: 'Nam Miền Trung Tây Nguyên', label: 'Nam MT & TN' },
+  { id: 'Nam Miền Trung Tây Nguyên', label: 'Nam Miền Trung Tây Nguyên' },
 ];
+
+const isInAppWebView = (): boolean =>
+  typeof navigator !== 'undefined' && /Zalo|FBAN|FBAV|Line|Instagram/i.test(navigator.userAgent);
 
 export const TopShareModal: React.FC<TopShareModalProps> = ({
   isOpen,
@@ -51,6 +54,7 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
   const [topCount, setTopCount] = useState<3 | 5 | 10>(5);
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [showSaveHint, setShowSaveHint] = useState<boolean>(() => isInAppWebView());
 
   // Compute available regions with rep counts from live campaign data
   const regionOptions = useMemo(() => {
@@ -86,6 +90,7 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
   // Sync mode & initialRegion whenever modal opens
   useEffect(() => {
     if (!isOpen) return;
+    setShowSaveHint(isInAppWebView());
     if (isNebiolina && initialHonoreesMode && (!initialRegion || initialRegion === 'ALL')) {
       setHonoreesMode(true);
       setScopeRegion('ALL');
@@ -173,13 +178,19 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
       setIsProcessing(true);
       const blob = await renderTopRankingCardBlob(shareTarget);
       downloadBlob(blob, buildTopRankingFilename(shareTarget));
-      onNotify?.(
-        isHonoreesActive
-          ? 'Đã lưu ảnh vinh danh Top 4 Nebiolina (PNG) về máy!'
-          : 'Đã lưu ảnh bảng xếp hạng Top (PNG) về máy!'
-      );
+      if (isInAppWebView()) {
+        setShowSaveHint(true);
+        onNotify?.('Nếu Zalo/trình duyệt không tự tải, hãy nhấn giữ trực tiếp vào ảnh để lưu về máy.');
+      } else {
+        onNotify?.(
+          isHonoreesActive
+            ? 'Đã lưu ảnh vinh danh Top 4 Nebiolina (PNG) về máy!'
+            : 'Đã lưu ảnh bảng xếp hạng Top (PNG) về máy!'
+        );
+      }
     } catch {
-      onNotify?.('Không thể lưu ảnh. Vui lòng thử lại.');
+      setShowSaveHint(true);
+      onNotify?.('Không thể tự động tải ảnh. Bạn có thể nhấn giữ trực tiếp vào ảnh phía trên để lưu về máy.');
     } finally {
       setIsProcessing(false);
     }
@@ -211,10 +222,12 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
       }
 
       downloadBlob(blob, filename);
-      onNotify?.('Đã lưu ảnh (PNG) về máy để bạn chia sẻ.');
+      setShowSaveHint(true);
+      onNotify?.('Đã lưu ảnh (PNG) về máy. Nếu dùng Zalo/iPhone, bạn cũng có thể nhấn giữ trực tiếp vào ảnh để lưu.');
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
-        onNotify?.('Không thể chia sẻ trực tiếp. Vui lòng dùng nút Lưu Ảnh.');
+        setShowSaveHint(true);
+        onNotify?.('Không thể chia sẻ trực tiếp. Hãy nhấn giữ trực tiếp vào ảnh hoặc dùng nút Lưu Ảnh.');
       }
     } finally {
       setIsProcessing(false);
@@ -222,8 +235,8 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
   };
 
   const accentBtn = isNebiolina
-    ? 'bg-amber-600 text-white shadow-2xs'
-    : 'bg-red-600 text-white shadow-2xs';
+    ? 'bg-amber-800 text-white shadow-2xs'
+    : 'bg-red-700 text-white shadow-2xs';
 
   return (
     <div
@@ -242,30 +255,30 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile Drag Handle */}
-        <div className="sm:hidden flex justify-center pt-2 pb-1 bg-white shrink-0">
-          <div className="w-10 h-1 rounded-full bg-slate-300" />
+        <div className="sm:hidden flex justify-center pt-1.5 pb-0.5 bg-white shrink-0">
+          <div className="w-9 h-1 rounded-full bg-slate-300" />
         </div>
 
         {/* Header */}
-        <div className="px-4 py-2.5 sm:py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-3.5 py-2 sm:px-4 sm:py-3 border-b border-slate-200 flex items-start sm:items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
-            <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-              <Trophy className={`w-4 h-4 ${isNebiolina ? 'text-amber-600' : 'text-red-600'}`} />
+            <h2 className="text-base font-black text-slate-900 leading-snug flex items-center gap-1.5 whitespace-normal break-words">
+              <Trophy className={`w-4 h-4 shrink-0 ${isNebiolina ? 'text-amber-800' : 'text-red-700'}`} aria-hidden="true" />
               <span>
                 {isHonoreesActive
                   ? 'Chia Sẻ Các TDV Được Vinh Danh'
                   : 'Chia Sẻ Bảng Xếp Hạng Top'}
               </span>
-            </h3>
-            <p className="text-[11px] text-slate-500 truncate mt-0.5">
+            </h2>
+            <p className="text-xs text-slate-600 whitespace-normal break-words leading-snug mt-0.5">
               {campaignMeta.programName} · {campaignMeta.programDuration}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 inline-flex items-center justify-center cursor-pointer shrink-0"
-            aria-label="Đóng"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center justify-center cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            aria-label="Đóng hộp thoại chia sẻ bảng xếp hạng"
           >
             <X className="w-4 h-4" />
           </button>
@@ -274,7 +287,7 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
         {/* Controls: Honorees (Nebiolina) / Overall / Region + Top 3/5/10 */}
         <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 space-y-2 shrink-0">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="inline-flex items-center bg-white p-0.5 rounded-xl border border-slate-200 text-[11px] font-bold">
+            <div className="flex flex-wrap items-center bg-white p-1 rounded-xl border border-slate-200 text-xs font-bold w-full sm:w-auto gap-1">
               {isNebiolina && (
                 <button
                   type="button"
@@ -282,12 +295,12 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
                     setHonoreesMode(true);
                     setScopeRegion('ALL');
                   }}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                    isHonoreesActive ? accentBtn : 'text-slate-600 hover:text-slate-900'
+                  className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    isHonoreesActive ? accentBtn : 'text-slate-700 hover:text-slate-950'
                   }`}
                 >
-                  <Award className="w-3.5 h-3.5" />
-                  <span>TDV Vinh Danh</span>
+                  <Award className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Vinh Danh</span>
                 </button>
               )}
               <button
@@ -296,11 +309,11 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
                   setHonoreesMode(false);
                   setScopeRegion('ALL');
                 }}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                  isOverall ? accentBtn : 'text-slate-600 hover:text-slate-900'
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  isOverall ? accentBtn : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
-                <Globe className="w-3.5 h-3.5" />
+                <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Theo Tổng</span>
               </button>
               <button
@@ -312,28 +325,28 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
                   }
                 }}
                 disabled={regionOptions.regions.length === 0}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                  isRegional ? accentBtn : 'text-slate-600 hover:text-slate-900'
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                  isRegional ? accentBtn : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
-                <MapPin className="w-3.5 h-3.5" />
-                <span>Theo Khu Vực</span>
+                <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Khu Vực</span>
               </button>
             </div>
 
             {isHonoreesActive ? (
-              <span className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg whitespace-nowrap">
+              <span className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 px-2.5 py-1.5 rounded-lg whitespace-normal break-words">
                 Hạng 1 · Hạng 2 · Đồng hạng 3
               </span>
             ) : (
-              <div className="inline-flex items-center bg-white p-0.5 rounded-xl border border-slate-200 text-[11px] font-bold">
+              <div className="inline-flex items-center bg-white p-1 rounded-xl border border-slate-200 text-xs font-bold gap-1">
                 {([3, 5, 10] as const).map((n) => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => setTopCount(n)}
-                    className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                      topCount === n ? 'bg-slate-900 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                    className={`min-h-[40px] px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                      topCount === n ? 'bg-slate-900 text-white shadow-2xs' : 'text-slate-700 hover:text-slate-950'
                     }`}
                   >
                     Top {n}
@@ -343,7 +356,7 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
             )}
           </div>
 
-          {/* Row 2: Region Selector Pills (shown when Theo Khu Vực is active) */}
+          {/* Row 2: Region Selector (shown when Theo Khu Vực is active) */}
           {isRegional && regionOptions.regions.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               {regionOptions.regions.map((reg) => {
@@ -353,16 +366,16 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
                     key={reg.id}
                     type="button"
                     onClick={() => setScopeRegion(reg.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                    className={`min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border text-left whitespace-normal break-words ${
                       active
                         ? isNebiolina
-                          ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
-                          : 'bg-red-600 text-white border-red-600 shadow-2xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                          ? 'bg-amber-800 text-white border-amber-800 shadow-2xs'
+                          : 'bg-red-700 text-white border-red-700 shadow-2xs'
+                        : 'bg-white text-slate-800 border-slate-300 hover:border-slate-400'
                     }`}
                   >
                     {reg.label}{' '}
-                    <span className={active ? 'text-white/80' : 'text-slate-400'}>
+                    <span className={active ? 'text-white/90' : 'text-slate-600'}>
                       ({reg.count})
                     </span>
                   </button>
@@ -373,27 +386,43 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
         </div>
 
         {/* Image Preview */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-3.5 bg-slate-100/80 flex flex-col items-center">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-3.5 bg-slate-100/80 flex flex-col items-center gap-2.5">
           {previewUrl ? (
-            <img
-              src={previewUrl}
-              alt="Xem trước ảnh bảng xếp hạng Top"
-              className="w-full max-w-[380px] rounded-xl shadow-md border border-slate-200/80 bg-white"
-            />
+            <>
+              <img
+                src={previewUrl}
+                alt="Xem trước ảnh bảng xếp hạng Top"
+                className="w-full max-w-[380px] rounded-xl shadow-md border border-slate-200/80 bg-white select-auto"
+              />
+              <div
+                className={`w-full max-w-[380px] rounded-xl border px-3 py-2 text-xs leading-relaxed flex items-start gap-2 ${
+                  showSaveHint
+                    ? 'bg-amber-50 border-amber-300 text-amber-950 font-semibold'
+                    : 'bg-white border-slate-200 text-slate-700'
+                }`}
+              >
+                <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-800" aria-hidden="true" />
+                <span>
+                  Mẹo cho Zalo / iPhone: Nhấn giữ trực tiếp vào ảnh phía trên và chọn <strong>Lưu ảnh</strong> nếu trình duyệt không tự tải xuống.
+                </span>
+              </div>
+            </>
           ) : (
-            <div className="w-full max-w-[380px] aspect-[1080/1340] rounded-xl bg-slate-200/70 animate-pulse border border-slate-200/80" />
+            <div className="w-full max-w-[380px] aspect-[1080/1340] rounded-xl bg-slate-200/80 border border-slate-300 flex items-center justify-center p-4 text-center">
+              <span className="text-xs font-semibold text-slate-700">Đang tạo ảnh PNG...</span>
+            </div>
           )}
         </div>
 
         {/* Footer Actions: Save or Share Image Only */}
-        <div className="p-3 sm:p-3.5 bg-white border-t border-slate-200 grid grid-cols-2 gap-2.5 shrink-0">
+        <div className="px-3.5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white border-t border-slate-200 grid grid-cols-2 gap-2.5 shrink-0">
           <button
             type="button"
             disabled={isProcessing}
             onClick={handleDownload}
-            className="min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-extrabold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-300 flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
           >
-            <Download className="w-4 h-4 shrink-0" />
+            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Lưu Ảnh</span>
           </button>
 
@@ -401,13 +430,13 @@ export const TopShareModal: React.FC<TopShareModalProps> = ({
             type="button"
             disabled={isProcessing}
             onClick={handleShareImage}
-            className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-extrabold text-white flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-all cursor-pointer ${
+            className={`min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-extrabold text-white flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60 ${
               isNebiolina
-                ? 'bg-amber-600 hover:bg-amber-700'
-                : 'bg-red-600 hover:bg-red-700'
+                ? 'bg-amber-800 hover:bg-amber-900'
+                : 'bg-red-700 hover:bg-red-800'
             }`}
           >
-            <Share2 className="w-4 h-4 shrink-0" />
+            <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{isProcessing ? 'Đang tạo...' : 'Chia Sẻ Ảnh'}</span>
           </button>
         </div>

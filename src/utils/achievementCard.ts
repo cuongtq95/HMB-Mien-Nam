@@ -1,4 +1,5 @@
 import { SalesRep, NebiolinaRep } from '../types';
+import { CAMPAIGN_CONFIG } from '../config/campaigns';
 import { formatVND } from './scoreCalculator';
 import hmbLogoUrl from '../assets/hmb-mien-nam-logo.png';
 
@@ -44,21 +45,10 @@ export const getCampaignShareMeta = (
   campaign: 'nebiolina' | 'general_d2' | 'general',
   customDuration?: string
 ): { programName: string; programDuration: string } => {
-  if (campaign === 'nebiolina') {
-    return {
-      programName: 'Chương Trình Thi Đua Mở Mới Nhóm Hàng Nebiolina',
-      programDuration: customDuration || '01/10/2026 – 30/11/2026',
-    };
-  }
-  if (campaign === 'general_d2') {
-    return {
-      programName: 'Chương Trình Thi Đua "Top Mở Mới Miền Nam" – Đợt 2',
-      programDuration: customDuration || '01/11/2026 – 31/12/2026',
-    };
-  }
+  const cfg = CAMPAIGN_CONFIG[campaign];
   return {
-    programName: 'Chương Trình Thi Đua Mở Mới HMB Miền Nam – Đợt 1',
-    programDuration: customDuration || '01/08/2026 – 31/10/2026',
+    programName: cfg.shareProgramName,
+    programDuration: customDuration || cfg.officialFullRange,
   };
 };
 
@@ -187,7 +177,7 @@ const renderAchievementCanvas = (
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  const fontSans = '"Be Vietnam Pro", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  const fontSans = '"Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif';
   const fontMono = '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
 
   const isNeb = target.kind === 'nebiolina';
@@ -803,8 +793,7 @@ const renderTopRankingCanvas = (
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  const fontSans =
-    '"Be Vietnam Pro", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  const fontSans = '"Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif';
   const fontMono = '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
   const meta = getCampaignShareMeta(target.campaign, target.programDuration);
 

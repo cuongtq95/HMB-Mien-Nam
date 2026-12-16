@@ -1,7 +1,8 @@
-@import "@fontsource/plus-jakarta-sans/400.css";
-@import "@fontsource/plus-jakarta-sans/500.css";
-@import "@fontsource/plus-jakarta-sans/600.css";
-@import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+@import "@fontsource/be-vietnam-pro/800.css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/500.css";
 @import "@fontsource/jetbrains-mono/600.css";
@@ -10,15 +11,16 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Strictly 5 core palette colors — zero gradients */
-  --color-canvas: #F3F4F2;
+  /* Executive Sales Dashboard palette — WCAG AA compliant */
+  --color-canvas: #F8FAFC;
   --color-surface: #FFFFFF;
-  --color-ink: #111312;
-  --color-muted: #646A66;
-  --color-accent: #198743;
+  --color-ink: #0F172A;
+  --color-muted: #475569;
+  --color-accent: #047857;
+  --color-brand: #B91C1C;
 }
 
 @layer base {
@@ -32,15 +34,10 @@
     overflow-x: hidden;
     max-width: 100vw;
     width: 100%;
-    font-size: 14px;
-    background-color: #F3F4F2;
-    color: #111312;
-  }
-
-  @media (min-width: 640px) {
-    html {
-      font-size: 16px;
-    }
+    font-size: 16px;
+    background-color: #F8FAFC;
+    color: #0F172A;
+    font-family: var(--font-sans);
   }
 
   body {
@@ -49,9 +46,9 @@
     width: 100%;
     margin: 0;
     padding: 0;
-    background-color: #F3F4F2;
-    color: #111312;
-    font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: #F8FAFC;
+    color: #0F172A;
+    font-family: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -64,11 +61,18 @@
     min-height: 100vh;
   }
 
+  input::placeholder,
+  textarea::placeholder {
+    color: #475569;
+    opacity: 1;
+  }
+
   button:focus-visible,
   input:focus-visible,
   select:focus-visible,
-  a:focus-visible {
-    outline: 2px solid #198743;
+  a:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid #0F172A;
     outline-offset: 2px;
   }
 }
@@ -93,7 +97,7 @@ input[type="range"].flat-slider::-webkit-slider-thumb {
   height: 18px;
   border-radius: 9999px;
   background-color: #FFFFFF;
-  border: 2px solid #198743;
+  border: 2px solid #047857;
   cursor: pointer;
 }
 
@@ -102,6 +106,6 @@ input[type="range"].flat-slider::-moz-range-thumb {
   height: 18px;
   border-radius: 9999px;
   background-color: #FFFFFF;
-  border: 2px solid #198743;
+  border: 2px solid #047857;
   cursor: pointer;
 }

@@ -9,7 +9,9 @@ import {
   ChevronUp,
   Building2,
   CheckCircle2,
+  Activity,
 } from 'lucide-react';
+import { CAMPAIGN_CONFIG, parseSheetDataCutoff } from '../config/campaigns';
 
 interface D2RulesBannerProps {
   onOpenRulesModal: () => void;
@@ -22,113 +24,138 @@ export const D2RulesBanner: React.FC<D2RulesBannerProps> = ({
   onOpenRulesModal,
   qualifiedCount,
   totalParticipants,
-  updatePeriod = 'Từ ngày: 01-11-2026 đến ngày 31-12-2026',
+  updatePeriod = CAMPAIGN_CONFIG.general_d2.officialDefaultPeriodText,
 }) => {
   const [isMobileExpanded, setIsMobileExpanded] = useState(false);
   const qualifiedPct =
     totalParticipants > 0 ? Math.round((qualifiedCount / totalParticipants) * 100) : 0;
+  const cfg = CAMPAIGN_CONFIG.general_d2;
+  const sheetCutoff = parseSheetDataCutoff(updatePeriod);
 
   return (
-    <div className="bg-white rounded-3xl text-slate-900 shadow-xs border border-red-200/90 p-3.5 sm:p-6 overflow-hidden relative transition-all duration-200">
-
-      {/* Mobile-only compact toggle header */}
-      <div className="sm:hidden relative z-10">
+    <section
+      className="bg-white rounded-xl sm:rounded-2xl text-slate-900 border border-slate-200 px-3 py-1 sm:p-6"
+      aria-labelledby="d2-banner-title"
+    >
+      {/* Mobile-only compact accordion toggle (~52px collapsed) */}
+      <div className="sm:hidden">
         <button
           type="button"
           onClick={() => setIsMobileExpanded((prev) => !prev)}
-          className="w-full flex items-center justify-between text-left gap-3 focus:outline-none cursor-pointer select-none"
+          className="w-full min-h-[44px] py-1 flex items-center justify-between text-left gap-2 cursor-pointer select-none"
           aria-expanded={isMobileExpanded}
         >
-          <div>
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-red-600 block">
-              Thông báo chính thức • HMB Miền Nam
-            </span>
-            <h2 className="text-base font-black tracking-tight text-slate-900 leading-snug">
-              Thi Đua &ldquo;Top Mở Mới Miền Nam&rdquo; – Đợt 2
-            </h2>
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <FileText className="w-4 h-4 text-red-700 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-[1.3]">
+              <span className="text-sm font-bold text-slate-900 whitespace-normal break-words">
+                Thể lệ Đợt 2
+              </span>
+              <span className="text-xs font-semibold text-emerald-800 tabular-nums whitespace-normal break-words">
+                · Đạt {qualifiedCount}/{totalParticipants} ({qualifiedPct}%)
+              </span>
+            </div>
           </div>
-          <span className="p-1 rounded-lg bg-red-100 text-red-800 shrink-0 border border-red-200/80 shadow-2xs">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 shrink-0">
+            <span>{isMobileExpanded ? 'Thu gọn' : 'Chi tiết'}</span>
             {isMobileExpanded ? (
-              <ChevronUp className="w-4 h-4 text-red-700" />
+              <ChevronUp className="w-4 h-4 text-slate-600" aria-hidden="true" />
             ) : (
-              <ChevronDown className="w-4 h-4 text-red-700" />
+              <ChevronDown className="w-4 h-4 text-slate-600" aria-hidden="true" />
             )}
           </span>
         </button>
       </div>
 
+      {/* Accessible heading kept in DOM across all viewports so aria-labelledby always resolves cleanly */}
+      <h2
+        id="d2-banner-title"
+        className="sr-only"
+      >
+        Thi Đua &ldquo;Top Mở Mới Miền Nam&rdquo; – Đợt 2
+      </h2>
+
       <div
-        className={`relative z-10 flex-col lg:flex-row lg:items-center justify-between gap-5 ${
-          isMobileExpanded ? 'flex pt-3 sm:pt-0' : 'hidden sm:flex'
+        className={`flex-col lg:flex-row lg:items-stretch justify-between gap-6 ${
+          isMobileExpanded ? 'flex pt-3 pb-3 mt-1.5 border-t border-slate-200 sm:pt-0 sm:pb-0 sm:mt-0 sm:border-t-0' : 'hidden sm:flex'
         }`}
       >
-        {/* Left: Official Title, Scope, Conditions & Formula */}
-        <div className="space-y-3 max-w-2xl">
+        {/* Left: Official Title, Scope, Conditions & Formula (Flat layout — zero nested cards) */}
+        <div className="space-y-4 flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-red-100 text-red-900 border border-red-300 shadow-2xs">
-              <Calendar className="w-3.5 h-3.5 text-red-600" />
-              <span>{updatePeriod}</span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-red-50 text-red-800 border border-red-200 tabular-nums">
+              <Calendar className="w-3.5 h-3.5 text-red-700 shrink-0" aria-hidden="true" />
+              <span>Thời gian CT: {cfg.officialFullRange}</span>
             </span>
 
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Đang diễn ra</span>
+            {sheetCutoff.compactRange && sheetCutoff.endDate !== cfg.officialEndDate && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 tabular-nums">
+                <span>Số liệu: {sheetCutoff.compactRange}</span>
+              </span>
+            )}
+
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <Activity className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+              <span>{cfg.statusLabel}</span>
             </span>
           </div>
 
           <div>
-            <h2 className="hidden sm:block text-xl sm:text-2xl lg:text-[26px] font-black tracking-tight text-slate-900 leading-tight">
-              Chương Trình Thi Đua &ldquo;Top Mở Mới Miền Nam&rdquo; – Đợt 2
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1 font-medium leading-relaxed">
-              Áp dụng toàn thể Trình dược viên (TDV) / NVKD khu vực Miền Nam • Công ty TNHH HMB Miền Nam.
+            <p
+              aria-hidden="true"
+              className="hidden sm:block text-[28px] lg:text-[32px] font-extrabold tracking-tight text-slate-900 leading-tight text-balance"
+            >
+              Thi Đua &ldquo;Top Mở Mới Miền Nam&rdquo; – Đợt 2
+            </p>
+            <p className="text-sm text-slate-600 mt-1.5 font-medium leading-relaxed text-pretty">
+              Áp dụng toàn thể Trình dược viên (TDV) / NVKD khu vực Miền Nam · Công ty TNHH HMB Miền Nam.
             </p>
           </div>
 
-          {/* 2 Mandatory Eligibility Conditions */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
-            <div className="bg-white rounded-2xl p-3 border border-slate-200/90 shadow-2xs flex items-start gap-2.5">
-              <div className="p-2 rounded-xl bg-red-50 text-red-700 shrink-0 border border-red-100">
+          {/* 2 Mandatory Eligibility Conditions — clean flat strips, no nested card borders/shadows */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div className="bg-slate-50 rounded-xl p-3.5 flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-red-50 text-red-700 shrink-0">
                 <Building2 className="w-4 h-4" />
               </div>
-              <div className="text-xs">
-                <div className="font-bold text-slate-900">
+              <div className="text-xs leading-relaxed">
+                <div className="font-bold text-slate-900 text-sm">
                   Điều kiện Khu vực:{' '}
-                  <span className="text-red-700 font-black">≥ 85% DS Quý 4</span>
+                  <span className="text-red-700">≥ 85% DS Quý 4</span>
                 </div>
-                <div className="text-slate-500 text-[11px] mt-0.5">
-                  Doanh số Quý 4/2026 của khu vực TDV trực thuộc đạt tối thiểu 85% chỉ tiêu
+                <div className="text-slate-600 mt-0.5">
+                  Doanh số Quý 4/2026 của khu vực TDV trực thuộc đạt tối thiểu 85% chỉ tiêu.
                 </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl p-3 border border-slate-200/90 shadow-2xs flex items-start gap-2.5">
-              <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700 shrink-0 border border-emerald-100">
+            <div className="bg-slate-50 rounded-xl p-3.5 flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700 shrink-0">
                 <Target className="w-4 h-4" />
               </div>
-              <div className="text-xs">
-                <div className="font-bold text-slate-900">
+              <div className="text-xs leading-relaxed">
+                <div className="font-bold text-slate-900 text-sm">
                   Điều kiện Cá nhân:{' '}
-                  <span className="text-emerald-700 font-black">≥ 100% CT Mở mới</span>
+                  <span className="text-emerald-700">≥ 100% CT Mở mới</span>
                 </div>
-                <div className="text-slate-500 text-[11px] mt-0.5">
-                  TDV hoàn thành từ 100% chỉ tiêu mở mới được giao trở lên
+                <div className="text-slate-600 mt-0.5">
+                  TDV hoàn thành từ 100% chỉ tiêu mở mới được giao trở lên.
                 </div>
               </div>
             </div>
           </div>
 
           {/* Official Formula & Qualification Notice */}
-          <div className="flex flex-wrap items-center gap-2 text-xs pt-0.5 max-w-full">
-            <span className="inline-flex items-center gap-1.5 bg-slate-50 text-slate-800 px-2.5 py-1 rounded-xl border border-slate-200 font-mono text-[10px] sm:text-[11px] max-w-full">
-              <Calculator className="w-3.5 h-3.5 text-red-600 shrink-0" />
-              <span className="break-words">
-                Điểm thi đua = Doanh số (40%) + Độ phủ (50%) + SKU (10%, max 120%)
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-700 pt-1">
+            <span className="inline-flex items-center gap-1.5 font-mono font-medium text-slate-800">
+              <Calculator className="w-4 h-4 text-red-700 shrink-0" />
+              <span>
+                Điểm = Doanh số (40%) + Độ phủ (50%) + SKU (10%, trần 120%)
               </span>
             </span>
 
-            <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-900 px-2.5 py-1 rounded-xl border border-emerald-200 font-semibold text-[10px] sm:text-[11px]">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+              <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
               <span>
                 Tái phủ: NT/PK ngưng ≥ 3T · ĐL/M&amp;B ngưng ≥ 6T
               </span>
@@ -136,46 +163,46 @@ export const D2RulesBanner: React.FC<D2RulesBannerProps> = ({
           </div>
         </div>
 
-        {/* Right: Progress Summary & Full Rules Trigger */}
-        <div className="flex flex-col justify-between gap-3 shrink-0 lg:min-w-[280px]">
-          <div className="bg-white border border-red-200/90 rounded-2xl p-4 space-y-2.5 shadow-2xs">
-            <div className="text-xs font-black text-red-900 uppercase tracking-wider flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-red-600" />
-              <span>Tiến Độ Hoàn Thành Chỉ Tiêu</span>
+        {/* Right: Divider-separated Progress Column (Zero nested cards) */}
+        <div className="flex flex-col justify-between gap-4 shrink-0 lg:w-[290px] pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-200 lg:pl-6">
+          <div className="space-y-3">
+            <div className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>Tiến Độ Đạt Chỉ Tiêu</span>
             </div>
 
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-black text-slate-900 font-mono tabular-nums">
+              <span className="text-3xl font-extrabold text-slate-900 font-mono tabular-nums leading-none">
                 {qualifiedCount}
-                <span className="text-sm font-bold text-slate-400"> / {totalParticipants}</span>
+                <span className="text-base font-semibold text-slate-600"> / {totalParticipants}</span>
               </span>
-              <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full tabular-nums">
+              <span className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg tabular-nums">
                 {qualifiedPct}% nhân sự
               </span>
             </div>
 
-            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
               <div
-                className="h-full bg-red-600 rounded-full transition-all duration-300"
+                className="h-full bg-emerald-700 rounded-full transition-all duration-300"
                 style={{ width: `${Math.min(100, qualifiedPct)}%` }}
               />
             </div>
 
-            <div className="text-[11px] text-slate-500">
-              Số nhân sự đã hoàn thành từ <strong className="text-slate-700">100% chỉ tiêu mở mới</strong> trở lên.
-            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Số nhân sự đã hoàn thành từ <strong className="text-slate-900">100% chỉ tiêu mở mới</strong> trở lên.
+            </p>
           </div>
 
           <button
             type="button"
             onClick={onOpenRulesModal}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-red-600 hover:bg-red-700 transition-all shadow-xs active:scale-95 cursor-pointer"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-red-700 hover:bg-red-800 transition-colors active:scale-95 cursor-pointer"
           >
-            <FileText className="w-4 h-4 text-white" />
-            <span>Xem Thông Báo &amp; Thể Lệ Đầy Đủ</span>
+            <FileText className="w-4 h-4 text-white shrink-0" />
+            <span>Xem Thông Báo &amp; Thể Lệ</span>
           </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

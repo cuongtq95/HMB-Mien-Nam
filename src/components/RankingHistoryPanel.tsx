@@ -13,7 +13,7 @@ import { CampaignType, NebiolinaRep, SalesRep } from '../types';
 import {
   HistoricalSnapshotItem,
   formatVietnamDateDisplay,
-} from '../services/rankingHistoryService';
+} from '../utils/rankingHistoryHelpers';
 
 interface RankingHistoryPanelProps {
   isOpen: boolean;
@@ -151,26 +151,26 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile drag handle */}
-        <div className="sm:hidden flex justify-center pt-2 pb-1 bg-white shrink-0">
-          <div className="w-10 h-1 rounded-full bg-slate-300" />
+        <div className="sm:hidden flex justify-center pt-1.5 pb-0.5 bg-white shrink-0">
+          <div className="w-9 h-1 rounded-full bg-slate-300" />
         </div>
 
         {/* Header */}
-        <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-slate-200 flex items-start sm:items-center justify-between gap-3 shrink-0 bg-white">
-          <div className="flex items-start sm:items-center gap-2.5 flex-1 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+        <div className="px-3.5 py-2.5 sm:px-5 sm:py-4 border-b border-slate-200 flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 shrink-0 bg-white">
+          <div className="flex items-start sm:items-center gap-2 sm:gap-2.5 flex-1 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
               <History className="w-4 h-4 text-emerald-700" />
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="text-sm sm:text-base font-black text-slate-900 leading-snug flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 className="text-base font-black text-slate-900 leading-snug flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span>Theo dõi biến động</span>
                 {baselineLabel && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-normal">
                     {baselineLabel}
                   </span>
                 )}
-              </h3>
-              <p className="text-xs text-slate-500 leading-snug mt-0.5 break-words">
+              </h2>
+              <p className="text-xs text-slate-600 leading-snug mt-0.5 break-words">
                 {baselinePeriod || 'Chưa có mốc chốt'}
               </p>
             </div>
@@ -179,10 +179,10 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer shrink-0"
             aria-label="Đóng"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5 sm:w-4 sm:h-4" />
           </button>
         </div>
 
@@ -193,10 +193,10 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
             <button
               type="button"
               onClick={() => setTab('nebiolina')}
-              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-[38px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 isNebTab
                   ? 'bg-white text-amber-900 shadow-2xs border border-amber-200/80'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-slate-700 hover:text-slate-900'
               }`}
             >
               Nebiolina
@@ -204,10 +204,10 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
             <button
               type="button"
               onClick={() => setTab('general_d2')}
-              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-[38px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 !isNebTab
                   ? 'bg-white text-red-700 shadow-2xs border border-red-200/80'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-slate-700 hover:text-slate-900'
               }`}
             >
               Mở Mới Đợt 2
@@ -217,20 +217,20 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
           {/* Movement summary */}
           <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-slate-700">Tổng quan biến động</span>
-              <span className="text-[11px] font-semibold text-slate-500">{baselineLabel}</span>
+              <span className="font-bold text-slate-800">Tổng quan biến động</span>
+              <span className="text-xs font-semibold text-slate-600">{baselineLabel}</span>
             </div>
 
             {stats.hasBaseline && stats.totalMovers > 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {stats.climbed > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                       <TrendingUp className="w-3.5 h-3.5" /> {stats.climbed} tăng hạng
                     </span>
                   )}
                   {stats.dropped > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-red-50 text-red-600 border border-red-200">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-red-50 text-red-700 border border-red-200">
                       <TrendingDown className="w-3.5 h-3.5" /> {stats.dropped} giảm hạng
                     </span>
                   )}
@@ -241,7 +241,7 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
                   onClick={handleApplyMoversFilter}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                     onlyMovers
-                      ? 'bg-red-600 text-white border-red-600'
+                      ? 'bg-red-700 text-white border-red-700'
                       : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
                   }`}
                 >
@@ -250,7 +250,7 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
                 </button>
               </div>
             ) : (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-600">
                 Chưa có thay đổi thứ hạng so với mốc <strong>{baselineLabel}</strong>.
               </p>
             )}
@@ -286,22 +286,22 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-800">Quản trị mốc lịch sử (Firebase)</span>
               {isAdmin && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-700" />
                   Đang bật tự động lưu
                 </span>
               )}
             </div>
 
             {isAdmin ? (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onLockBaseline(tab)}
                   disabled={isLockingBaseline}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white transition-colors cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white transition-colors cursor-pointer"
                 >
-                  <BookmarkCheck className="w-4 h-4" />
+                  <BookmarkCheck className="w-4 h-4 shrink-0" />
                   <span>
                     {isLockingBaseline
                       ? 'Đang chốt mốc...'
@@ -311,10 +311,10 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
                 <button
                   type="button"
                   onClick={onAdminSignOut}
-                  className="inline-flex items-center justify-center gap-1 min-h-[38px] px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
                   title="Đăng xuất quyền quản trị"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
                   <span>Đăng xuất</span>
                 </button>
               </div>
@@ -322,9 +322,9 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
               <button
                 type="button"
                 onClick={onAdminSignIn}
-                className="w-full inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition-colors cursor-pointer"
               >
-                <Lock className="w-3.5 h-3.5" />
+                <Lock className="w-3.5 h-3.5 shrink-0" />
                 <span>Đăng nhập quản trị mốc (Google)</span>
               </button>
             )}
@@ -332,11 +332,11 @@ export const RankingHistoryPanel: React.FC<RankingHistoryPanelProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-3 sm:px-5 bg-white border-t border-slate-200 flex justify-end shrink-0">
+        <div className="px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 bg-white border-t border-slate-200 flex justify-end shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[38px] px-5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer"
           >
             Đóng
           </button>
