@@ -42,8 +42,3 @@ Hệ thống theo dõi và cập nhật tiến độ thi đua bán hàng thời 
 - `src/firebase.ts`: Khởi tạo Firebase App, Auth và Firestore (`firebase-applet-config.json`)
 - `firestore.rules` & `firebase.json`: Quy tắc bảo mật và cấu hình Firestore
 - `security_spec.md`: Tài liệu mô tả phân quyền và kiểm soát truy cập
-
-## Quy trình đồng bộ Google AI Studio và GitHub
-
-- Đẩy thay đổi từ Google AI Studio lên nhánh `main` trên GitHub trước khi kéo về máy làm việc.
-- Khi sửa trên máy, kiểm tra `npm run lint` và `npm run build` rồi push lên `main`; khi quay lại Google AI Studio, đồng bộ lại từ GitHub để tránh ghi đè code.
