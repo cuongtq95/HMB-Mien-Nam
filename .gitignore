@@ -3,6 +3,12 @@ build/
 dist/
 coverage/
 .DS_Store
+Thumbs.db
 *.log
 .env*
 !.env.example
+package-lock.json
+.vscode/
+.agents/
+.antigravity/
+.aistudio/
