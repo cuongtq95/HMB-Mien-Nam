@@ -11,7 +11,12 @@ import {
   CheckCircle2,
   Activity,
 } from 'lucide-react';
-import { CAMPAIGN_CONFIG, parseSheetDataCutoff } from '../config/campaigns';
+import {
+  CAMPAIGN_CONFIG,
+  parseSheetDataCutoff,
+  resolveCampaignLifecycle,
+  UNKNOWN_CUTOFF_LABEL,
+} from '../config/campaigns';
 
 interface D2RulesBannerProps {
   onOpenRulesModal: () => void;
@@ -24,12 +29,13 @@ export const D2RulesBanner: React.FC<D2RulesBannerProps> = ({
   onOpenRulesModal,
   qualifiedCount,
   totalParticipants,
-  updatePeriod = CAMPAIGN_CONFIG.general_d2.officialDefaultPeriodText,
+  updatePeriod = '',
 }) => {
   const [isMobileExpanded, setIsMobileExpanded] = useState(false);
   const qualifiedPct =
     totalParticipants > 0 ? Math.round((qualifiedCount / totalParticipants) * 100) : 0;
   const cfg = CAMPAIGN_CONFIG.general_d2;
+  const lifecycle = resolveCampaignLifecycle('general_d2');
   const sheetCutoff = parseSheetDataCutoff(updatePeriod);
 
   return (
@@ -88,15 +94,24 @@ export const D2RulesBanner: React.FC<D2RulesBannerProps> = ({
               <span>Thời gian CT: {cfg.officialFullRange}</span>
             </span>
 
-            {sheetCutoff.compactRange && sheetCutoff.endDate !== cfg.officialEndDate && (
+            {sheetCutoff.isValid && sheetCutoff.compactRange && sheetCutoff.endDate !== cfg.officialEndDate && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 tabular-nums">
                 <span>Số liệu: {sheetCutoff.compactRange}</span>
               </span>
             )}
+            {!sheetCutoff.isValid && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                <span>{UNKNOWN_CUTOFF_LABEL}</span>
+              </span>
+            )}
 
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-              <Activity className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
-              <span>{cfg.statusLabel}</span>
+              {lifecycle.isActive ? (
+                <Activity className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+              )}
+              <span>{lifecycle.statusLabel}</span>
             </span>
           </div>
 

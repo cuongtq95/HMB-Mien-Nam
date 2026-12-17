@@ -1,6 +1,7 @@
 import { SalesRep, NebiolinaRep } from '../types';
 import { CAMPAIGN_CONFIG } from '../config/campaigns';
 import { formatVND } from './scoreCalculator';
+import { formatUnmetConditions } from './csvExport';
 import hmbLogoUrl from '../assets/hmb-mien-nam-logo.png';
 
 let cachedLogoPromise: Promise<HTMLImageElement | null> | null = null;
@@ -438,7 +439,7 @@ const renderAchievementCanvas = (
     ctx.fillText(
       rep.isQualified
         ? 'Hoàn thành đồng thời ≥ 5 điểm bán mở mới & doanh số ≥ 20 triệu VNĐ'
-        : `Cần bổ sung: ${rep.unmetConditions.join(' • ')}`,
+        : `Cần bổ sung: ${formatUnmetConditions(rep.unmetConditions, isPrivateMode).join(' • ')}`,
       132,
       1020
     );

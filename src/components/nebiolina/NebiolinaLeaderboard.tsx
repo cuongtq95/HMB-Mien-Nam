@@ -1,6 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { NebiolinaRep } from '../../types';
 import { formatVND, formatScore } from '../../utils/scoreCalculator';
+import { formatUnmetConditions } from '../../utils/csvExport';
+import { buildRepSearchIndex, matchesNormalizedSearch } from '../../utils/normalizeSearch';
+import { computeRegionalRankMap, getDisplayTerritory } from '../../utils/validateSalesData';
 import {
   Search,
   CheckCircle2,
@@ -67,35 +70,58 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
 
   const qualifiedCount = useMemo(() => reps.filter((r) => r.isQualified).length, [reps]);
 
+  const searchIndexMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof buildRepSearchIndex>>();
+    for (const rep of reps) {
+      map.set(
+        rep.id,
+        buildRepSearchIndex({
+          name: rep.name,
+          territory: rep.territory,
+          region: rep.region,
+        })
+      );
+    }
+    return map;
+  }, [reps]);
+
+  const regionalRankMap = useMemo(
+    () => computeRegionalRankMap(reps, selectedRegion),
+    [reps, selectedRegion]
+  );
+
   const filteredReps = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
+    const hasQuery = Boolean(searchTerm.trim());
     return reps.filter((rep) => {
-      if (q) {
-        const matchSearch =
-          rep.name.toLowerCase().includes(q) ||
-          rep.territory.toLowerCase().includes(q) ||
-          rep.region.toLowerCase().includes(q);
-        if (!matchSearch) return false;
+      if (hasQuery) {
+        const indexed = searchIndexMap.get(rep.id);
+        if (indexed && !matchesNormalizedSearch(indexed, searchTerm)) {
+          return false;
+        }
       }
 
       if (selectedRegion !== 'ALL' && rep.region !== selectedRegion) {
         return false;
       }
 
-      if (selectedStatus === 'ACTIVE') {
-        return rep.totalScore > 0 || rep.newRevenue > 0;
+      if (selectedStatus === 'ACTIVE' && !(rep.totalScore > 0 || rep.newRevenue > 0)) {
+        return false;
       }
-      if (selectedStatus === 'ZERO') {
-        return rep.totalScore === 0 && rep.newRevenue === 0;
+      if (selectedStatus === 'ZERO' && !(rep.totalScore === 0 && rep.newRevenue === 0)) {
+        return false;
       }
       if (selectedStatus === 'TOP5') {
-        return rep.currentRank <= 5;
+        const effectiveRank =
+          selectedRegion === 'ALL' ? rep.currentRank : (regionalRankMap.get(rep.id) ?? Infinity);
+        if (effectiveRank > 5) return false;
       }
       if (selectedStatus === 'TOP10') {
-        return rep.currentRank <= 10;
+        const effectiveRank =
+          selectedRegion === 'ALL' ? rep.currentRank : (regionalRankMap.get(rep.id) ?? Infinity);
+        if (effectiveRank > 10) return false;
       }
-      if (selectedStatus === 'QUALIFIED') {
-        if (!rep.isQualified) return false;
+      if (selectedStatus === 'QUALIFIED' && !rep.isQualified) {
+        return false;
       }
 
       if (onlyMovers) {
@@ -104,7 +130,7 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
 
       return true;
     });
-  }, [reps, searchTerm, selectedRegion, selectedStatus, onlyMovers]);
+  }, [reps, searchIndexMap, regionalRankMap, searchTerm, selectedRegion, selectedStatus, onlyMovers]);
 
   const renderRankDelta = (rep: NebiolinaRep) => {
     if (!rep.hasBaseline) return null;
@@ -332,6 +358,11 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedStatus('TOP5')}
+                title={
+                  selectedRegion === 'ALL'
+                    ? 'Hiển thị Top 5 toàn miền'
+                    : `Hiển thị Top 5 khu vực ${selectedRegion}`
+                }
                 className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'TOP5'
                     ? 'bg-amber-800 text-white border border-amber-800'
@@ -343,6 +374,11 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedStatus('TOP10')}
+                title={
+                  selectedRegion === 'ALL'
+                    ? 'Hiển thị Top 10 toàn miền'
+                    : `Hiển thị Top 10 khu vực ${selectedRegion}`
+                }
                 className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'TOP10'
                     ? 'bg-red-700 text-white border border-red-700'
@@ -427,7 +463,7 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
                           {rep.name}
                         </div>
                         <div className="text-xs text-slate-600 mt-0.5 whitespace-normal break-words leading-relaxed font-medium">
-                          <span className="text-slate-800 font-semibold">{rep.territory}</span>
+                          <span className="text-slate-800 font-semibold">{getDisplayTerritory(rep.territory)}</span>
                           <span className="mx-1">·</span>
                           <span>{rep.region}</span>
                         </div>
@@ -488,7 +524,7 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
                   ) : (
                     <span className="inline-flex items-start gap-1.5 self-start px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-950 border border-amber-300 whitespace-normal break-words leading-snug">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-800 shrink-0 mt-0.5" />
-                      <span>Chưa đạt ({rep.unmetConditions.join('; ')})</span>
+                      <span>Chưa đạt ({formatUnmetConditions(rep.unmetConditions, isPrivateMode).join('; ')})</span>
                     </span>
                   )}
 
@@ -632,7 +668,7 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
 
                       {/* Region / Territory */}
                       <td className="py-3.5 px-4 border-b border-slate-100">
-                        <div className="text-slate-900 font-semibold whitespace-normal break-words">{rep.territory}</div>
+                        <div className="text-slate-900 font-semibold whitespace-normal break-words">{getDisplayTerritory(rep.territory)}</div>
                         <div className="text-xs text-slate-600 whitespace-normal break-words">{rep.region}</div>
                       </td>
 
@@ -691,7 +727,7 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
                               <span>Chưa đạt 2 ĐK</span>
                             </span>
                             <span className="text-xs text-slate-600">
-                              {rep.unmetConditions.join(', ')}
+                              {formatUnmetConditions(rep.unmetConditions, isPrivateMode).join(', ')}
                             </span>
                           </div>
                         )}

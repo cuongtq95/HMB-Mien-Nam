@@ -1,6 +1,6 @@
 import React from 'react';
 import { CampaignType } from '../types';
-import { CAMPAIGN_CONFIG } from '../config/campaigns';
+import { CAMPAIGN_CONFIG, resolveCampaignLifecycle } from '../config/campaigns';
 import { Trophy, Sparkles, Award, CalendarRange, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 
@@ -101,6 +101,7 @@ export const CampaignSwitcher: React.FC<CampaignSwitcherProps> = ({
   onChangeCampaign,
 }) => {
   const prefersReducedMotion = useReducedMotion();
+  const activeLifecycle = resolveCampaignLifecycle(activeCampaign);
 
   return (
     <div className="bg-white border-b border-slate-200" id="campaign-switcher">
@@ -192,7 +193,7 @@ export const CampaignSwitcher: React.FC<CampaignSwitcherProps> = ({
                 >
                   <Award className="w-4 h-4 text-red-700 shrink-0" />
                   <span>
-                    {CAMPAIGN_CONFIG.general_d2.shortName} ({CAMPAIGN_CONFIG.general_d2.statusLabel})
+                    {CAMPAIGN_CONFIG.general_d2.shortName} ({activeLifecycle.statusLabel})
                   </span>
                 </motion.span>
               ) : activeCampaign === 'nebiolina' ? (
@@ -206,7 +207,7 @@ export const CampaignSwitcher: React.FC<CampaignSwitcherProps> = ({
                 >
                   <span className="inline-flex items-center gap-1 text-emerald-800 font-bold bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                    <span>{CAMPAIGN_CONFIG.nebiolina.statusLongLabel}</span>
+                    <span>{activeLifecycle.statusLongLabel}</span>
                   </span>
                   <span>
                     {CAMPAIGN_CONFIG.nebiolina.shortName} ({CAMPAIGN_CONFIG.nebiolina.officialShortRange})
@@ -223,7 +224,7 @@ export const CampaignSwitcher: React.FC<CampaignSwitcherProps> = ({
                 >
                   <span className="inline-flex items-center gap-1 text-emerald-800 font-bold bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                    <span>{CAMPAIGN_CONFIG.general.statusLongLabel}</span>
+                    <span>{activeLifecycle.statusLongLabel}</span>
                   </span>
                   <span>Vinh danh Top 5 xuất sắc T8–T10</span>
                 </motion.div>

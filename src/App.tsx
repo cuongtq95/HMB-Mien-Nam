@@ -40,6 +40,24 @@ import { SkeletonLoading } from './components/SkeletonLoading';
 import { D2RulesBanner } from './components/D2RulesBanner';
 import { D2Podium } from './components/D2Podium';
 import { ShareCardTarget } from './utils/achievementCard';
+import { buildSafeCsvContent, formatUnmetConditions } from './utils/csvExport';
+import {
+  safeGetStorage,
+  safeSetStorage,
+  safeRemoveStorage,
+  readValidatedArrayCache,
+  readValidatedStringCache,
+} from './services/storage';
+import { isValidSheetCutoffString, parseSheetDataCutoff } from './utils/dateUtils';
+import { isUnassignedRep } from './utils/validateSalesData';
+import {
+  SyncStateMap,
+  createInitialSyncState,
+  markAllSourcesRefreshing,
+  resolveSourceSyncOutcome,
+  buildActiveCampaignSyncToast,
+  getCampaignPrimarySourceKey,
+} from './utils/syncState';
 
 // Lazy-loaded heavy charts, podiums & modals (code-split out of initial bundle)
 const Podium = lazy(() =>
@@ -92,32 +110,47 @@ const INVENTORY_D2_STORAGE_KEY = 'hmb_gift_inventory_d2_data_v2';
 const NEBIOLINA_STORAGE_KEY = 'hmb_nebiolina_competition_data_v2';
 const LAST_SYNC_TIME_KEY = 'hmb_last_sync_time_v1';
 
-const safeGetStorage = (key: string): string | null => {
-  try {
-    return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
-  } catch {
-    return null;
-  }
+// Resilient storage & per-source sync state imported from ./services/storage and ./utils/syncState
+
+const isValidSalesRepRecord = (item: unknown): item is SalesRep => {
+  if (!item || typeof item !== 'object') return false;
+  const r = item as Record<string, unknown>;
+  return (
+    typeof r.id === 'string' &&
+    typeof r.name === 'string' &&
+    typeof r.currentRank === 'number' &&
+    Number.isFinite(r.currentRank) &&
+    typeof r.totalScore === 'number' &&
+    Number.isFinite(r.totalScore) &&
+    typeof r.revenue === 'number' &&
+    Number.isFinite(r.revenue)
+  );
 };
 
-const safeSetStorage = (key: string, value: string): void => {
-  try {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(key, value);
-    }
-  } catch (err) {
-    console.warn(`Unable to write localStorage key "${key}":`, err);
-  }
+const isValidNebiolinaRepRecord = (item: unknown): item is NebiolinaRep => {
+  if (!item || typeof item !== 'object') return false;
+  const r = item as Record<string, unknown>;
+  return (
+    typeof r.id === 'string' &&
+    typeof r.name === 'string' &&
+    typeof r.currentRank === 'number' &&
+    Number.isFinite(r.currentRank) &&
+    typeof r.totalScore === 'number' &&
+    Number.isFinite(r.totalScore) &&
+    typeof r.newRevenue === 'number' &&
+    Number.isFinite(r.newRevenue)
+  );
 };
 
-const safeRemoveStorage = (key: string): void => {
-  try {
-    if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(key);
-    }
-  } catch (err) {
-    console.warn(`Unable to remove localStorage key "${key}":`, err);
-  }
+const isValidGiftItemRecord = (item: unknown): item is GiftInventoryItem => {
+  if (!item || typeof item !== 'object') return false;
+  const g = item as Record<string, unknown>;
+  return (
+    typeof g.id === 'string' &&
+    typeof g.productName === 'string' &&
+    typeof g.stockQty === 'number' &&
+    Number.isFinite(g.stockQty)
+  );
 };
 
 const checkIsAdminUser = (user: User | null): boolean => {
@@ -261,84 +294,53 @@ export default function App() {
   const [activeCampaign, setActiveCampaign] = useState<CampaignType>(getInitialCampaign);
 
   const [salesReps, setSalesReps] = useState<SalesRep[]>(() => {
-    try {
-      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (e) {
-      console.error('Failed to load local storage data', e);
-    }
-    return INITIAL_SALES_DATA;
+    const cached = readValidatedArrayCache(LOCAL_STORAGE_KEY, isValidSalesRepRecord);
+    return cached || INITIAL_SALES_DATA;
   });
 
   const [salesRepsD2, setSalesRepsD2] = useState<SalesRep[]>(() => {
-    try {
-      const saved = localStorage.getItem(LOCAL_STORAGE_D2_KEY);
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (e) {
-      console.error('Failed to load local storage D2 data', e);
-    }
-    return getInitialD2Fallback();
+    const cached = readValidatedArrayCache(LOCAL_STORAGE_D2_KEY, isValidSalesRepRecord);
+    return cached || getInitialD2Fallback();
   });
 
   const [nebiolinaReps, setNebiolinaReps] = useState<NebiolinaRep[]>(() => {
-    try {
-      const saved = localStorage.getItem(NEBIOLINA_STORAGE_KEY);
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (e) {
-      console.error('Failed to load local storage nebiolina data', e);
-    }
-    return INITIAL_NEBIOLINA_DATA;
+    const cached = readValidatedArrayCache(NEBIOLINA_STORAGE_KEY, isValidNebiolinaRepRecord);
+    return cached || INITIAL_NEBIOLINA_DATA;
   });
 
   const [giftInventory, setGiftInventory] = useState<GiftInventoryItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(INVENTORY_STORAGE_KEY);
-      if (saved) {
-        const parsed: GiftInventoryItem[] = JSON.parse(saved);
-        // Merge with INITIAL_GIFT_INVENTORY to ensure latest Drive URLs and image links are present
-        return parsed.map((item) => {
-          const initial = INITIAL_GIFT_INVENTORY.find((g) => g.stt === item.stt || g.id === item.id);
-          return {
-            ...item,
-            driveUrl: item.driveUrl || initial?.driveUrl,
-            driveId: item.driveId || initial?.driveId,
-            image: item.image || initial?.image,
-            description: item.description || initial?.description,
-          };
-        });
-      }
-    } catch (e) {
-      console.error('Failed to load gift inventory from local storage', e);
+    const cached = readValidatedArrayCache(INVENTORY_STORAGE_KEY, isValidGiftItemRecord);
+    if (cached) {
+      // Merge with INITIAL_GIFT_INVENTORY to ensure latest Drive URLs and image links are present
+      return cached.map((item) => {
+        const initial = INITIAL_GIFT_INVENTORY.find((g) => g.stt === item.stt || g.id === item.id);
+        return {
+          ...item,
+          driveUrl: item.driveUrl || initial?.driveUrl,
+          driveId: item.driveId || initial?.driveId,
+          image: item.image || initial?.image,
+          description: item.description || initial?.description,
+        };
+      });
     }
     return INITIAL_GIFT_INVENTORY;
   });
 
   const [giftInventoryD2, setGiftInventoryD2] = useState<GiftInventoryItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(INVENTORY_D2_STORAGE_KEY);
-      if (saved) {
-        const parsed: GiftInventoryItem[] = JSON.parse(saved);
-        return parsed.map((item) => {
-          const initial = INITIAL_GIFT_INVENTORY_D2.find((g) => g.stt === item.stt);
-          const cleanImage =
-            item.image && !item.image.startsWith('#') ? item.image : initial?.image;
-          return {
-            ...item,
-            driveUrl: item.driveUrl || initial?.driveUrl,
-            driveId: item.driveId || initial?.driveId,
-            image: cleanImage,
-            description: item.description || initial?.description,
-          };
-        });
-      }
-    } catch (e) {
-      console.error('Failed to load D2 gift inventory from local storage', e);
+    const cached = readValidatedArrayCache(INVENTORY_D2_STORAGE_KEY, isValidGiftItemRecord);
+    if (cached) {
+      return cached.map((item) => {
+        const initial = INITIAL_GIFT_INVENTORY_D2.find((g) => g.stt === item.stt);
+        const cleanImage =
+          item.image && !item.image.startsWith('#') ? item.image : initial?.image;
+        return {
+          ...item,
+          driveUrl: item.driveUrl || initial?.driveUrl,
+          driveId: item.driveId || initial?.driveId,
+          image: cleanImage,
+          description: item.description || initial?.description,
+        };
+      });
     }
     return INITIAL_GIFT_INVENTORY_D2;
   });
@@ -361,11 +363,11 @@ export default function App() {
   const [compareRepBId, setCompareRepBId] = useState<string>('');
 
   const [updatePeriod, setUpdatePeriod] = useState<string>(() => {
-    return safeGetStorage('hmb_update_period') || 'Từ ngày: 01-01-2026 đến ngày 19-08-2026';
+    return readValidatedStringCache('hmb_update_period', isValidSheetCutoffString) || '';
   });
 
   const [d2UpdatePeriod, setD2UpdatePeriod] = useState<string>(() => {
-    return safeGetStorage('hmb_d2_update_period') || CAMPAIGN_CONFIG.general_d2.officialDefaultPeriodText;
+    return readValidatedStringCache('hmb_d2_update_period', isValidSheetCutoffString) || '';
   });
 
   const [nebiolinaPeriod, setNebiolinaPeriod] = useState<string>(() => {
@@ -373,7 +375,7 @@ export default function App() {
   });
 
   const [nebiolinaL1DateRange, setNebiolinaL1DateRange] = useState<string>(() => {
-    return safeGetStorage('hmb_nebiolina_l1') || 'Từ ngày: 01-10-2026 đến ngày 26-10-2026';
+    return readValidatedStringCache('hmb_nebiolina_l1', isValidSheetCutoffString) || '';
   });
 
   const isDesktop = useIsDesktop();
@@ -413,9 +415,38 @@ export default function App() {
     giftsD2: safeGetStorage(INVENTORY_D2_STORAGE_KEY) || '',
   });
   const hasShownInitialSwrToastRef = useRef<boolean>(false);
-  const hasRunInitialSyncRef = useRef<boolean>(false);
+  const syncRequestIdRef = useRef<number>(0);
+  const syncAbortControllerRef = useRef<AbortController | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const activeCampaignRef = useRef<CampaignType>(activeCampaign);
+  const sourceSyncStateRef = useRef<SyncStateMap>(
+    createInitialSyncState({
+      general_d2: {
+        hasCache: hasCachedDataForCampaign('general_d2'),
+        cachedCutoff: parseSheetDataCutoff(d2UpdatePeriod).endDate,
+      },
+      general: {
+        hasCache: hasCachedDataForCampaign('general'),
+        cachedCutoff: parseSheetDataCutoff(updatePeriod).endDate,
+      },
+      nebiolina: {
+        hasCache: hasCachedDataForCampaign('nebiolina'),
+        cachedCutoff: parseSheetDataCutoff(nebiolinaL1DateRange).endDate,
+      },
+      gifts_d1: {
+        hasCache: Boolean(safeGetStorage(INVENTORY_STORAGE_KEY)),
+      },
+      gifts_d2: {
+        hasCache: Boolean(safeGetStorage(INVENTORY_D2_STORAGE_KEY)),
+      },
+    })
+  );
   const d2UpdatePeriodRef = useRef<string>(d2UpdatePeriod);
   const nebiolinaL1DateRangeRef = useRef<string>(nebiolinaL1DateRange);
+
+  useEffect(() => {
+    activeCampaignRef.current = activeCampaign;
+  }, [activeCampaign]);
 
   useEffect(() => {
     d2UpdatePeriodRef.current = d2UpdatePeriod;
@@ -424,6 +455,14 @@ export default function App() {
   useEffect(() => {
     nebiolinaL1DateRangeRef.current = nebiolinaL1DateRange;
   }, [nebiolinaL1DateRange]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   // Firebase Auth & Firestore Ranking History state (lazy-loaded after initial paint)
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -502,119 +541,200 @@ export default function App() {
     }
   };
 
-  // Show temporary toast message
+  // Show temporary toast message (with safe timer cleanup)
   const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setSyncToastMessage(msg);
-    setTimeout(() => {
+    toastTimerRef.current = window.setTimeout(() => {
       setSyncToastMessage((curr) => (curr === msg ? null : curr));
+      toastTimerRef.current = null;
     }, 3500);
   }, []);
 
-  // Sync with Google Sheets (Stale-While-Revalidate: background refresh without blocking UI)
+  // Sync with Google Sheets (Stale-While-Revalidate + AbortController race protection + per-source isolation)
   const handleSyncWithGoogleSheets = useCallback(async (isManualTrigger = false) => {
+    const requestId = ++syncRequestIdRef.current;
+    syncAbortControllerRef.current?.abort();
+    const controller = new AbortController();
+    syncAbortControllerRef.current = controller;
+    const { signal } = controller;
+
+    const prevSyncSnapshot = sourceSyncStateRef.current;
+    sourceSyncStateRef.current = markAllSourcesRefreshing(prevSyncSnapshot, new Date().toISOString());
     setIsSyncing(true);
     try {
       const [
-        liveGifts,
-        liveThiDua,
-        liveNebiolina,
-        liveThiDuaD2,
-        liveGiftsD2,
-      ] = await Promise.all([
-        fetchLiveGiftInventory().catch((err) => {
-          console.warn('Could not sync gifts:', err);
-          return null;
-        }),
-        fetchLiveThiDuaData().catch((err) => {
-          console.warn('Could not sync thi dua:', err);
-          return null;
-        }),
-        fetchLiveNebiolinaData().catch((err) => {
-          console.warn('Could not sync nebiolina:', err);
-          return null;
-        }),
-        fetchLiveThiDuaD2Data().catch((err) => {
-          console.warn('Could not sync thi dua D2:', err);
-          return null;
-        }),
-        fetchLiveGiftInventoryD2().catch((err) => {
-          console.warn('Could not sync gifts D2:', err);
-          return null;
-        }),
+        giftsResult,
+        thiDuaResult,
+        nebiolinaResult,
+        thiDuaD2Result,
+        giftsD2Result,
+      ] = await Promise.allSettled([
+        fetchLiveGiftInventory('quà tặng', 'gift', signal),
+        fetchLiveThiDuaData('Thi đua', 'hmb', '', signal),
+        fetchLiveNebiolinaData('Nebiolina', 'neb', signal),
+        fetchLiveThiDuaD2Data('Thi đua (D2)', 'hmb-d2', '', signal),
+        fetchLiveGiftInventoryD2(signal),
       ]);
 
-      let hasNewData = false;
+      // Drop stale response if a newer sync request was initiated or component unmounted
+      if (signal.aborted || requestId !== syncRequestIdRef.current) {
+        return;
+      }
+
+      const liveGifts =
+        giftsResult.status === 'fulfilled' && giftsResult.value.length > 0 ? giftsResult.value : null;
+      const liveThiDua =
+        thiDuaResult.status === 'fulfilled' && thiDuaResult.value.reps.length > 0 ? thiDuaResult.value : null;
+      const liveNebiolina =
+        nebiolinaResult.status === 'fulfilled' && nebiolinaResult.value.reps.length > 0
+          ? nebiolinaResult.value
+          : null;
+      const liveThiDuaD2 =
+        thiDuaD2Result.status === 'fulfilled' && thiDuaD2Result.value.reps.length > 0
+          ? thiDuaD2Result.value
+          : null;
+      const liveGiftsD2 =
+        giftsD2Result.status === 'fulfilled' && giftsD2Result.value.length > 0
+          ? giftsD2Result.value
+          : null;
+
+      const extractFailureReason = (settled: PromiseSettledResult<unknown>): string =>
+        settled.status === 'rejected'
+          ? settled.reason instanceof Error
+            ? settled.reason.message
+            : String(settled.reason)
+          : 'Dữ liệu trống hoặc không hợp lệ';
+
+      const now = new Date();
+      const nowIso = now.toISOString();
       let autoSavedHistoryCount = 0;
 
-      if (liveGifts && liveGifts.length > 0) {
+      // Apply only validated & changed payloads per source (no redundant state/storage writes)
+      let giftsChanged = false;
+      if (liveGifts) {
         const serialized = JSON.stringify(liveGifts);
-        if (serialized !== dataSignatureRef.current.gifts) {
+        giftsChanged = serialized !== dataSignatureRef.current.gifts;
+        if (giftsChanged) {
           dataSignatureRef.current.gifts = serialized;
+          setGiftInventory(liveGifts);
+          safeSetStorage(INVENTORY_STORAGE_KEY, serialized);
         }
-        setGiftInventory(liveGifts);
-        safeSetStorage(INVENTORY_STORAGE_KEY, serialized);
-        hasNewData = true;
       }
 
-      if (liveGiftsD2 && liveGiftsD2.length > 0) {
+      let giftsD2Changed = false;
+      if (liveGiftsD2) {
         const serialized = JSON.stringify(liveGiftsD2);
-        if (serialized !== dataSignatureRef.current.giftsD2) {
+        giftsD2Changed = serialized !== dataSignatureRef.current.giftsD2;
+        if (giftsD2Changed) {
           dataSignatureRef.current.giftsD2 = serialized;
+          setGiftInventoryD2(liveGiftsD2);
+          safeSetStorage(INVENTORY_D2_STORAGE_KEY, serialized);
         }
-        setGiftInventoryD2(liveGiftsD2);
-        safeSetStorage(INVENTORY_D2_STORAGE_KEY, serialized);
-        hasNewData = true;
       }
 
-      if (liveThiDua && liveThiDua.reps.length > 0) {
+      let thiDuaChanged = false;
+      if (liveThiDua) {
         const serialized = JSON.stringify(liveThiDua.reps);
-        if (serialized !== dataSignatureRef.current.thiDua) {
+        thiDuaChanged = serialized !== dataSignatureRef.current.thiDua;
+        if (thiDuaChanged) {
           dataSignatureRef.current.thiDua = serialized;
+          setSalesReps(liveThiDua.reps);
+          safeSetStorage(LOCAL_STORAGE_KEY, serialized);
         }
-        setSalesReps(liveThiDua.reps);
-        safeSetStorage(LOCAL_STORAGE_KEY, serialized);
-        if (liveThiDua.updatePeriod) {
+        if (liveThiDua.updatePeriod && isValidSheetCutoffString(liveThiDua.updatePeriod)) {
           setUpdatePeriod(liveThiDua.updatePeriod);
           safeSetStorage('hmb_update_period', liveThiDua.updatePeriod);
         }
-        hasNewData = true;
       }
 
-      if (liveThiDuaD2 && liveThiDuaD2.reps.length > 0) {
+      let thiDuaD2Changed = false;
+      if (liveThiDuaD2) {
         const serialized = JSON.stringify(liveThiDuaD2.reps);
-        if (serialized !== dataSignatureRef.current.thiDuaD2) {
+        thiDuaD2Changed = serialized !== dataSignatureRef.current.thiDuaD2;
+        if (thiDuaD2Changed) {
           dataSignatureRef.current.thiDuaD2 = serialized;
+          setSalesRepsD2(liveThiDuaD2.reps);
+          safeSetStorage(LOCAL_STORAGE_D2_KEY, serialized);
         }
-        setSalesRepsD2(liveThiDuaD2.reps);
-        safeSetStorage(LOCAL_STORAGE_D2_KEY, serialized);
-        if (liveThiDuaD2.updatePeriod) {
+        if (liveThiDuaD2.updatePeriod && isValidSheetCutoffString(liveThiDuaD2.updatePeriod)) {
           setD2UpdatePeriod(liveThiDuaD2.updatePeriod);
           safeSetStorage('hmb_d2_update_period', liveThiDuaD2.updatePeriod);
         }
-        hasNewData = true;
       }
 
-      if (liveNebiolina && liveNebiolina.reps.length > 0) {
+      let nebiolinaChanged = false;
+      if (liveNebiolina) {
         const serialized = JSON.stringify(liveNebiolina.reps);
-        if (serialized !== dataSignatureRef.current.nebiolina) {
+        nebiolinaChanged = serialized !== dataSignatureRef.current.nebiolina;
+        if (nebiolinaChanged) {
           dataSignatureRef.current.nebiolina = serialized;
+          setNebiolinaReps(liveNebiolina.reps);
+          safeSetStorage(NEBIOLINA_STORAGE_KEY, serialized);
         }
-        setNebiolinaReps(liveNebiolina.reps);
-        safeSetStorage(NEBIOLINA_STORAGE_KEY, serialized);
         if (liveNebiolina.period) {
           setNebiolinaPeriod(liveNebiolina.period);
           safeSetStorage('hmb_nebiolina_period', liveNebiolina.period);
         }
-        if (liveNebiolina.l1DateRange) {
+        if (liveNebiolina.l1DateRange && isValidSheetCutoffString(liveNebiolina.l1DateRange)) {
           setNebiolinaL1DateRange(liveNebiolina.l1DateRange);
           safeSetStorage('hmb_nebiolina_l1', liveNebiolina.l1DateRange);
         }
-        hasNewData = true;
       }
+
+      const nextSyncState: SyncStateMap = {
+        gifts_d1: resolveSourceSyncOutcome(prevSyncSnapshot.gifts_d1, {
+          ok: Boolean(liveGifts),
+          dataChanged: giftsChanged,
+          nowIso,
+          errorMessage: liveGifts ? null : extractFailureReason(giftsResult),
+        }),
+        general: resolveSourceSyncOutcome(prevSyncSnapshot.general, {
+          ok: Boolean(liveThiDua),
+          dataChanged: thiDuaChanged,
+          nowIso,
+          dataUpdatedThrough: liveThiDua ? parseSheetDataCutoff(liveThiDua.updatePeriod).endDate : null,
+          errorMessage: liveThiDua ? null : extractFailureReason(thiDuaResult),
+        }),
+        nebiolina: resolveSourceSyncOutcome(prevSyncSnapshot.nebiolina, {
+          ok: Boolean(liveNebiolina),
+          dataChanged: nebiolinaChanged,
+          nowIso,
+          dataUpdatedThrough: liveNebiolina ? parseSheetDataCutoff(liveNebiolina.l1DateRange).endDate : null,
+          errorMessage: liveNebiolina ? null : extractFailureReason(nebiolinaResult),
+        }),
+        general_d2: resolveSourceSyncOutcome(prevSyncSnapshot.general_d2, {
+          ok: Boolean(liveThiDuaD2),
+          dataChanged: thiDuaD2Changed,
+          nowIso,
+          dataUpdatedThrough: liveThiDuaD2 ? parseSheetDataCutoff(liveThiDuaD2.updatePeriod).endDate : null,
+          errorMessage: liveThiDuaD2 ? null : extractFailureReason(thiDuaD2Result),
+        }),
+        gifts_d2: resolveSourceSyncOutcome(prevSyncSnapshot.gifts_d2, {
+          ok: Boolean(liveGiftsD2),
+          dataChanged: giftsD2Changed,
+          nowIso,
+          errorMessage: liveGiftsD2 ? null : extractFailureReason(giftsD2Result),
+        }),
+      };
+
+      (Object.keys(nextSyncState) as Array<keyof SyncStateMap>).forEach((key) => {
+        if (nextSyncState[key].errorMessage) {
+          console.warn(
+            `Sync failed for source "${key}" (keeping last valid data):`,
+            nextSyncState[key].errorMessage
+          );
+        }
+      });
+      sourceSyncStateRef.current = nextSyncState;
 
       // Lazy-load Firestore baselines/snapshots & optional Admin auto-sync without blocking main sheet rendering
       try {
         const { firebaseApp, historyService } = await loadFirebaseBundle();
+        if (signal.aborted || requestId !== syncRequestIdRef.current) return;
+
         const [fbNebBaseline, fbD2Baseline, fbNebSnapshots, fbD2Snapshots] = await Promise.all([
           historyService.fetchCampaignBaseline('nebiolina').catch((err) => {
             console.warn('Could not load Firestore Nebiolina baseline:', err);
@@ -633,6 +753,8 @@ export default function App() {
             return [];
           }),
         ]);
+
+        if (signal.aborted || requestId !== syncRequestIdRef.current) return;
 
         if (fbNebBaseline) setNebBaselineDoc(fbNebBaseline);
         if (fbD2Baseline) setD2BaselineDoc(fbD2Baseline);
@@ -680,34 +802,43 @@ export default function App() {
         console.warn('Could not load lazy Firebase history module:', fbErr);
       }
 
-      if (hasNewData) {
-        const now = new Date();
+      if (signal.aborted || requestId !== syncRequestIdRef.current) return;
+
+      const currentActiveCampaign = activeCampaignRef.current;
+      const activePrimaryKey = getCampaignPrimarySourceKey(currentActiveCampaign);
+      const activePrimarySucceeded =
+        nextSyncState[activePrimaryKey].status === 'success' ||
+        nextSyncState[activePrimaryKey].status === 'unchanged';
+
+      if (activePrimarySucceeded) {
         setLastSyncTime(now);
-        safeSetStorage(LAST_SYNC_TIME_KEY, now.toISOString());
+        safeSetStorage(LAST_SYNC_TIME_KEY, nowIso);
       }
 
-      if (autoSavedHistoryCount > 0) {
+      const toastMsg = buildActiveCampaignSyncToast({
+        activeCampaign: currentActiveCampaign,
+        prevState: prevSyncSnapshot,
+        nextState: nextSyncState,
+        isManualTrigger,
+        hasShownInitialToast: hasShownInitialSwrToastRef.current,
+        autoSavedHistoryCount,
+      });
+
+      if (toastMsg) {
         hasShownInitialSwrToastRef.current = true;
-        showToast('✅ Đã tự động lưu mốc lịch sử mới lên Firebase!');
-      } else if (isManualTrigger) {
-        hasShownInitialSwrToastRef.current = true;
-        showToast(
-          hasNewData
-            ? '✅ Đã cập nhật số liệu mới nhất'
-            : '⚠️ Không thể kết nối Google Sheets. Đang hiển thị dữ liệu đã lưu trên máy.'
-        );
-      } else if (hasNewData && !hasShownInitialSwrToastRef.current) {
-        hasShownInitialSwrToastRef.current = true;
-        showToast('✅ Đã cập nhật số liệu mới nhất');
+        showToast(toastMsg);
       }
     } catch (error) {
+      if (signal.aborted || requestId !== syncRequestIdRef.current) return;
       console.error('Error syncing Google Sheets:', error);
       if (isManualTrigger) {
-        showToast('⚠️ Không thể kết nối Google Sheets. Đang sử dụng dữ liệu offline.');
+        showToast('⚠️ Không thể cập nhật số liệu mới. Đang hiển thị dữ liệu đã lưu gần nhất.');
       }
     } finally {
-      setIsSyncing(false);
-      setIsInitialLoading(false);
+      if (requestId === syncRequestIdRef.current) {
+        setIsSyncing(false);
+        setIsInitialLoading(false);
+      }
     }
   }, [showToast]);
 
@@ -848,27 +979,13 @@ export default function App() {
     };
   }, [salesRepsD2, d2BaselineDoc, d2Snapshots, selectedD2SnapshotId]);
 
-  // Sync once on initial page load (lightweight SWR: no background polling loop)
+  // Sync once on initial page load (StrictMode-safe: aborts on unmount, re-runs cleanly on remount)
   useEffect(() => {
-    if (hasRunInitialSyncRef.current) return;
-    hasRunInitialSyncRef.current = true;
     handleSyncWithGoogleSheets(false);
+    return () => {
+      syncAbortControllerRef.current?.abort();
+    };
   }, [handleSyncWithGoogleSheets]);
-
-  // Save salesReps to local storage
-  useEffect(() => {
-    safeSetStorage(LOCAL_STORAGE_KEY, JSON.stringify(salesReps));
-  }, [salesReps]);
-
-  // Save salesRepsD2 to local storage
-  useEffect(() => {
-    safeSetStorage(LOCAL_STORAGE_D2_KEY, JSON.stringify(salesRepsD2));
-  }, [salesRepsD2]);
-
-  // Save nebiolinaReps to local storage
-  useEffect(() => {
-    safeSetStorage(NEBIOLINA_STORAGE_KEY, JSON.stringify(nebiolinaReps));
-  }, [nebiolinaReps]);
 
   // Save privacy state
   const handleTogglePrivateMode = () => {
@@ -883,12 +1000,20 @@ export default function App() {
   const activeGeneralReps = isD2 ? effectiveSalesRepsD2 : salesReps;
   const activeGiftInventory = isD2 ? giftInventoryD2 : giftInventory;
 
+  const selectableGeneralReps = useMemo(
+    () => activeGeneralReps.filter((r) => !isUnassignedRep(r)),
+    [activeGeneralReps]
+  );
+
   const resolvedSelectedNebRep = selectedNebRepDetail
     ? effectiveNebiolinaReps.find((r) => r.id === selectedNebRepDetail.id) || selectedNebRepDetail
     : null;
 
   const handleOpenLookup = (rep?: SalesRep) => {
-    setLookupRep(rep || activeGeneralReps[0] || null);
+    if (rep && isUnassignedRep(rep)) return;
+    const targetRep = rep || selectableGeneralReps[0] || null;
+    if (!targetRep) return;
+    setLookupRep(targetRep);
     setIsLookupOpen(true);
   };
 
@@ -898,18 +1023,28 @@ export default function App() {
     } else if (typeof rep === 'string' && rep) {
       setGiftSelectedRepId(rep);
     } else {
-      setGiftSelectedRepId(activeGeneralReps[0]?.id || '');
+      setGiftSelectedRepId(selectableGeneralReps[0]?.id || activeGeneralReps[0]?.id || '');
     }
     setIsGiftModalOpen(true);
   };
 
   const handleOpenCompare = (repA?: SalesRep | string, repB?: SalesRep | string) => {
-    const sorted = [...activeGeneralReps].sort((a, b) => a.currentRank - b.currentRank);
-    const idA = typeof repA === 'object' && repA ? repA.id : typeof repA === 'string' && repA ? repA : sorted[0]?.id || '';
-    const idB = typeof repB === 'object' && repB ? repB.id : typeof repB === 'string' && repB ? repB : sorted.find(r => r.id !== idA)?.id || sorted[1]?.id || '';
-    
-    setCompareRepAId(idA);
-    setCompareRepBId(idB);
+    const sorted = [...selectableGeneralReps].sort((a, b) => a.currentRank - b.currentRank);
+    const requestedA =
+      typeof repA === 'object' && repA && !isUnassignedRep(repA)
+        ? repA.id
+        : typeof repA === 'string' && sorted.some((r) => r.id === repA)
+        ? repA
+        : sorted[0]?.id || '';
+    const requestedB =
+      typeof repB === 'object' && repB && !isUnassignedRep(repB)
+        ? repB.id
+        : typeof repB === 'string' && sorted.some((r) => r.id === repB)
+        ? repB
+        : sorted.find((r) => r.id !== requestedA)?.id || sorted[1]?.id || '';
+
+    setCompareRepAId(requestedA);
+    setCompareRepBId(requestedB);
     setIsCompareOpen(true);
   };
 
@@ -984,6 +1119,18 @@ export default function App() {
   };
 
   const handleExportCSV = () => {
+    const triggerCsvDownload = (csvContent: string, filename: string) => {
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
     if (activeCampaign === 'nebiolina') {
       const headers = [
         'THỨ HẠNG',
@@ -1005,9 +1152,9 @@ export default function App() {
 
       const rows = nebiolinaReps.map((r) => [
         r.currentRank,
-        `"${r.name.replace(/"/g, '""')}"`,
-        `"${r.territory.replace(/"/g, '""')}"`,
-        `"${r.region}"`,
+        r.name,
+        r.territory,
+        r.region,
         r.totalCustomers ?? '',
         isPrivateMode ? '***' : (r.totalSales ?? ''),
         r.openNewCount,
@@ -1017,19 +1164,17 @@ export default function App() {
         `${(r.revenueRatio * 100).toFixed(1)}%`,
         r.revenueScore.toFixed(4),
         r.totalScore.toFixed(4),
-        r.isQualified ? 'Đạt đủ 2 điều kiện' : `Chưa đạt (${r.unmetConditions.join('; ')})`,
-        `"${(r.note || '').replace(/"/g, '""')}"`,
+        r.isQualified
+          ? 'Đạt đủ 2 điều kiện'
+          : `Chưa đạt (${formatUnmetConditions(r.unmetConditions, isPrivateMode).join('; ')})`,
+        r.note || '',
       ]);
 
-      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-      link.setAttribute('download', `Thi_Dua_Mo_Moi_Nebiolina_${new Date().toISOString().slice(0, 10)}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      const csvContent = buildSafeCsvContent(headers, rows);
+      triggerCsvDownload(
+        csvContent,
+        `Thi_Dua_Mo_Moi_Nebiolina_${new Date().toISOString().slice(0, 10)}.csv`
+      );
       return;
     }
 
@@ -1076,9 +1221,9 @@ export default function App() {
       isD2
         ? [
             r.currentRank,
-            `"${r.name.replace(/"/g, '""')}"`,
-            `"${r.territory.replace(/"/g, '""')}"`,
-            `"${r.region}"`,
+            r.name,
+            r.territory,
+            r.region,
             r.targetTotal,
             r.targetT11 ?? r.targetT8,
             r.targetT12 ?? r.targetT9,
@@ -1095,9 +1240,9 @@ export default function App() {
           ]
         : [
             r.currentRank,
-            `"${r.name.replace(/"/g, '""')}"`,
-            `"${r.territory.replace(/"/g, '""')}"`,
-            `"${r.region}"`,
+            r.name,
+            r.territory,
+            r.region,
             r.targetTotal,
             r.targetT8,
             r.openNew,
@@ -1113,18 +1258,11 @@ export default function App() {
           ]
     );
 
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute(
-      'download',
+    const csvContent = buildSafeCsvContent(headers, rows);
+    triggerCsvDownload(
+      csvContent,
       `${isD2 ? 'HMB_Mo_Moi_Dot_2' : 'HMB_Tien_Do_Thi_Dua'}_${new Date().toISOString().slice(0, 10)}.csv`
     );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   const isNebiolina = activeCampaign === 'nebiolina';

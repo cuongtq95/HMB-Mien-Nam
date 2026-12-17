@@ -1,4 +1,5 @@
 import { CampaignType, SalesRep, NebiolinaRep } from '../types';
+import { isUnassignedRep } from './validateSalesData';
 
 export interface CompactRankEntry {
   k: string; // normalized key: "name::territory"
@@ -35,7 +36,7 @@ export const MAX_HISTORY_ENTRIES = 150;
 const MAX_KEY_LENGTH = 160;
 
 export function normalizeMatchKey(value: string): string {
-  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+  return value.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 export function buildRepKey(name: string, territory: string): string {
@@ -43,15 +44,34 @@ export function buildRepKey(name: string, territory: string): string {
   return raw.slice(0, MAX_KEY_LENGTH) || 'unknown';
 }
 
+const VIETNAM_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function computeVietnamDateUtcOffset(date: Date): string {
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  const shifted = new Date(safeDate.getTime() + VIETNAM_UTC_OFFSET_MS);
+  const year = shifted.getUTCFullYear();
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function getVietnamDateString(date: Date = new Date()): string {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  const formatted = formatter.format(date);
-  return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(formatted) ? formatted : '2026-11-18';
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  try {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const formatted = formatter.format(safeDate);
+    if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(formatted)) {
+      return formatted;
+    }
+  } catch {
+    // Fallback to deterministic fixed UTC+07:00 offset (Vietnam observes no DST)
+  }
+  return computeVietnamDateUtcOffset(safeDate);
 }
 
 export function formatVietnamDateDisplay(isoDate: string): string {
@@ -62,7 +82,7 @@ export function formatVietnamDateDisplay(isoDate: string): string {
 
 export function buildCompactEntriesFromSalesReps(reps: SalesRep[]): CompactRankEntry[] {
   return reps
-    .filter((r) => r.name && r.name.trim() !== '' && r.name !== '(Trống)')
+    .filter((r) => !isUnassignedRep(r))
     .slice(0, MAX_HISTORY_ENTRIES)
     .map((r, idx) => ({
       k: buildRepKey(r.name, r.territory || ''),
@@ -75,7 +95,7 @@ export function buildCompactEntriesFromSalesReps(reps: SalesRep[]): CompactRankE
 
 export function buildCompactEntriesFromNebiolinaReps(reps: NebiolinaRep[]): CompactRankEntry[] {
   return reps
-    .filter((r) => r.name && r.name.trim() !== '' && r.name !== '(Trống)')
+    .filter((r) => !isUnassignedRep(r))
     .slice(0, MAX_HISTORY_ENTRIES)
     .map((r, idx) => ({
       k: buildRepKey(r.name, r.territory || ''),

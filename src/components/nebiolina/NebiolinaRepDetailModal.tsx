@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { NebiolinaRep } from '../../types';
 import { formatVND, formatScore } from '../../utils/scoreCalculator';
+import { formatUnmetConditions } from '../../utils/csvExport';
 import {
   X,
   Award,
@@ -226,7 +227,7 @@ export const NebiolinaRepDetailModal: React.FC<NebiolinaRepDetailModalProps> = (
             <div className="text-xs font-semibold pl-5 sm:pl-0 break-words">
               {rep.isQualified
                 ? 'Đạt ≥ 5 điểm mở mới & DS ≥ 20tr'
-                : rep.unmetConditions.join(' • ')}
+                : formatUnmetConditions(rep.unmetConditions, isPrivateMode).join(' • ')}
             </div>
           </div>
 
@@ -374,7 +375,7 @@ export const NebiolinaRepDetailModal: React.FC<NebiolinaRepDetailModalProps> = (
                   </span>
                 ) : (
                   <span className="shrink-0 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
-                    Thiếu {(revenueDiff / 1000000).toFixed(1)} tr
+                    {isPrivateMode ? 'Chưa đạt ĐK' : `Thiếu ${(revenueDiff / 1000000).toFixed(1)} tr`}
                   </span>
                 )}
               </div>

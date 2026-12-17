@@ -1,4 +1,15 @@
 import { CampaignType } from '../types';
+import { getVietnamDateString } from '../utils/rankingHistoryHelpers';
+import {
+  parseSheetDataCutoff,
+  resolveDataCutoff,
+  UNKNOWN_CUTOFF_LABEL,
+  type ParsedDataCutoff,
+} from '../utils/dateUtils';
+
+export { parseSheetDataCutoff, resolveDataCutoff, UNKNOWN_CUTOFF_LABEL, type ParsedDataCutoff };
+
+export type CampaignLifecycleState = 'upcoming' | 'active' | 'ended' | 'finalized';
 
 export interface CampaignScheduleConfig {
   id: CampaignType;
@@ -11,6 +22,15 @@ export interface CampaignScheduleConfig {
   shareProgramName: string;
   officialStartDate: string;
   officialEndDate: string;
+  /** ISO calendar date (YYYY-MM-DD) in Asia/Ho_Chi_Minh timezone */
+  officialStartDateIso: string;
+  /** ISO calendar date (YYYY-MM-DD) in Asia/Ho_Chi_Minh timezone */
+  officialEndDateIso: string;
+  /**
+   * Optional administrative override for finalized campaigns so historical
+   * records stay explicitly marked as completed without locking sheet sync.
+   */
+  statusOverride?: CampaignLifecycleState;
   officialShortRange: string;
   officialFullRange: string;
   officialMonthBadge: string;
@@ -44,6 +64,8 @@ export const CAMPAIGN_CONFIG: Record<CampaignType, CampaignScheduleConfig> = {
     shareProgramName: 'Chương Trình Thi Đua "Top Mở Mới Miền Nam" – Đợt 2',
     officialStartDate: '01/11/2026',
     officialEndDate: '31/12/2026',
+    officialStartDateIso: '2026-11-01',
+    officialEndDateIso: '2026-12-31',
     officialShortRange: '01/11 – 31/12',
     officialFullRange: '01/11/2026 – 31/12/2026',
     officialMonthBadge: 'Đợt 2 · T11–T12',
@@ -65,6 +87,9 @@ export const CAMPAIGN_CONFIG: Record<CampaignType, CampaignScheduleConfig> = {
     shareProgramName: 'Chương Trình Thi Đua Mở Mới Nhóm Hàng Nebiolina',
     officialStartDate: '01/10/2026',
     officialEndDate: '30/11/2026',
+    officialStartDateIso: '2026-10-01',
+    officialEndDateIso: '2026-11-30',
+    statusOverride: 'finalized',
     officialShortRange: '01/10 – 30/11/2026',
     officialFullRange: '01/10/2026 – 30/11/2026',
     officialMonthBadge: 'T10–T11/2026',
@@ -86,6 +111,9 @@ export const CAMPAIGN_CONFIG: Record<CampaignType, CampaignScheduleConfig> = {
     shareProgramName: 'Chương Trình Thi Đua Mở Mới HMB Miền Nam – Đợt 1',
     officialStartDate: '01/08/2026',
     officialEndDate: '31/10/2026',
+    officialStartDateIso: '2026-08-01',
+    officialEndDateIso: '2026-10-31',
+    statusOverride: 'finalized',
     officialShortRange: 'T8 – T10/2026',
     officialFullRange: '01/08/2026 – 31/10/2026',
     officialMonthBadge: 'T8–T10',
@@ -98,39 +126,62 @@ export const CAMPAIGN_CONFIG: Record<CampaignType, CampaignScheduleConfig> = {
   },
 };
 
-export interface ParsedDataCutoff {
-  compactRange: string;
-  endDate: string | null;
+export interface ResolvedCampaignLifecycle {
+  campaignId: CampaignType;
+  state: CampaignLifecycleState;
+  isActive: boolean;
+  statusLabel: string;
+  statusLongLabel: string;
+  vnDate: string;
+  isOverridden: boolean;
 }
 
+const LIFECYCLE_LABELS: Record<
+  CampaignLifecycleState,
+  { statusLabel: string; statusLongLabel: string }
+> = {
+  upcoming: { statusLabel: 'Sắp diễn ra', statusLongLabel: 'Sắp diễn ra' },
+  active: { statusLabel: 'Đang diễn ra', statusLongLabel: 'Đang diễn ra' },
+  ended: { statusLabel: 'Đã kết thúc', statusLongLabel: 'Đã kết thúc' },
+  finalized: { statusLabel: 'Hoàn thành', statusLongLabel: 'Đã hoàn thành' },
+};
+
 /**
- * Chuẩn hóa chuỗi ngày chốt số liệu từ Google Sheets
- * (VD: "Từ ngày: 01-11-2026 đến ngày 30-11-2026" → compactRange: "01/11 – 30/11/2026", endDate: "30/11/2026")
+ * Xác định trạng thái vòng đời chiến dịch theo múi giờ Việt Nam (Asia/Ho_Chi_Minh).
+ * - Tôn trọng `statusOverride` cho các chiến dịch đã chốt kết quả / đã phê duyệt.
+ * - Khi không có override, so sánh ngày lịch YYYY-MM-DD tại Việt Nam với
+ *   [officialStartDateIso, officialEndDateIso] (bao gồm ngày kết thúc).
+ * - Không khóa đồng bộ dữ liệu Google Sheets khi chiến dịch chuyển sang `ended` hoặc `finalized`.
  */
-export function parseSheetDataCutoff(rawPeriod?: string): ParsedDataCutoff {
-  if (!rawPeriod) {
-    return { compactRange: '', endDate: null };
+export function resolveCampaignLifecycle(
+  campaignId: CampaignType,
+  now: Date = new Date()
+): ResolvedCampaignLifecycle {
+  const cfg = CAMPAIGN_CONFIG[campaignId];
+  const vnDate = getVietnamDateString(now);
+
+  let state: CampaignLifecycleState;
+  let isOverridden = false;
+
+  if (cfg.statusOverride) {
+    state = cfg.statusOverride;
+    isOverridden = true;
+  } else if (vnDate < cfg.officialStartDateIso) {
+    state = 'upcoming';
+  } else if (vnDate > cfg.officialEndDateIso) {
+    state = 'ended';
+  } else {
+    state = 'active';
   }
 
-  const match = rawPeriod.match(
-    /(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})\s*(?:đến ngày|đến|-|–)\s*(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/i
-  );
-
-  if (match) {
-    const [, d1, m1, y1, d2, m2, y2] = match;
-    const pad = (v: string) => v.padStart(2, '0');
-    const endDate = `${pad(d2)}/${pad(m2)}/${y2}`;
-    const compactRange =
-      y1 === y2
-        ? `${pad(d1)}/${pad(m1)} – ${pad(d2)}/${pad(m2)}/${y2}`
-        : `${pad(d1)}/${pad(m1)}/${y1} – ${endDate}`;
-    return { compactRange, endDate };
-  }
-
-  const cleaned = rawPeriod
-    .replace(/Từ ngày:\s*/i, '')
-    .replace(/\s*đến ngày\s*/i, ' – ')
-    .trim();
-
-  return { compactRange: cleaned, endDate: null };
+  const labels = LIFECYCLE_LABELS[state];
+  return {
+    campaignId,
+    state,
+    isActive: state === 'active',
+    statusLabel: labels.statusLabel,
+    statusLongLabel: labels.statusLongLabel,
+    vnDate,
+    isOverridden,
+  };
 }

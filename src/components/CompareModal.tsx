@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { SalesRep } from '../types';
 import { formatVND, formatScore } from '../utils/scoreCalculator';
+import { getDisplayTerritory, isUnassignedRep } from '../utils/validateSalesData';
 import {
   ResponsiveContainer,
   BarChart,
@@ -54,9 +55,11 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   isPrivateMode,
   isD2 = false,
 }) => {
-  // Sort reps by rank for clean dropdown selection
+  // Sort valid (assigned) reps by official rank for clean dropdown selection
   const sortedReps = useMemo(() => {
-    return [...salesReps].sort((a, b) => a.currentRank - b.currentRank);
+    return [...salesReps]
+      .filter((r) => !isUnassignedRep(r))
+      .sort((a, b) => a.currentRank - b.currentRank);
   }, [salesReps]);
 
   // Default selection: Rep A (initial or rank 1), Rep B (initial or rank 2)
@@ -94,8 +97,8 @@ export const CompareModal: React.FC<CompareModalProps> = ({
 
   if (!isOpen) return null;
 
-  const repA = salesReps.find((r) => r.id === repAId) || sortedReps[0];
-  const repB = salesReps.find((r) => r.id === repBId) || sortedReps[1] || sortedReps[0];
+  const repA = sortedReps.find((r) => r.id === repAId) || sortedReps[0];
+  const repB = sortedReps.find((r) => r.id === repBId) || sortedReps[1] || sortedReps[0];
 
   if (!repA || !repB) return null;
 
@@ -341,7 +344,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                 >
                   {sortedReps.map((r) => (
                     <option key={`a-${r.id}`} value={r.id}>
-                      #{r.currentRank} - {r.name} ({r.territory} • {r.region}) - {formatScore(r.totalScore, 4)} đ
+                      #{r.currentRank} - {r.name} ({getDisplayTerritory(r.territory)} • {r.region}) - {formatScore(r.totalScore, 4)} đ
                     </option>
                   ))}
                 </select>
@@ -374,7 +377,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                 >
                   {sortedReps.map((r) => (
                     <option key={`b-${r.id}`} value={r.id}>
-                      #{r.currentRank} - {r.name} ({r.territory} • {r.region}) - {formatScore(r.totalScore, 4)} đ
+                      #{r.currentRank} - {r.name} ({getDisplayTerritory(r.territory)} • {r.region}) - {formatScore(r.totalScore, 4)} đ
                     </option>
                   ))}
                 </select>
@@ -422,7 +425,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                       )}
                     </h3>
                     <div className="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">
-                      <span className="font-semibold text-slate-800">{repA.territory}</span> · {repA.region}
+                      <span className="font-semibold text-slate-800">{getDisplayTerritory(repA.territory)}</span> · {repA.region}
                     </div>
                   </div>
                 </div>
@@ -488,7 +491,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                       )}
                     </h3>
                     <div className="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">
-                      <span className="font-semibold text-slate-800">{repB.territory}</span> · {repB.region}
+                      <span className="font-semibold text-slate-800">{getDisplayTerritory(repB.territory)}</span> · {repB.region}
                     </div>
                   </div>
                 </div>

@@ -19,7 +19,12 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { CampaignType } from '../types';
-import { CAMPAIGN_CONFIG, parseSheetDataCutoff } from '../config/campaigns';
+import {
+  CAMPAIGN_CONFIG,
+  parseSheetDataCutoff,
+  resolveCampaignLifecycle,
+  UNKNOWN_CUTOFF_LABEL,
+} from '../config/campaigns';
 
 interface HeaderProps {
   onOpenRules?: () => void;
@@ -39,8 +44,8 @@ export const Header: React.FC<HeaderProps> = ({
   onExportCSV,
   onSync,
   isSyncing = false,
-  updatePeriod = 'Từ ngày: 01-08-2026 đến ngày 31-10-2026',
-  activeCampaign = 'general',
+  updatePeriod = '',
+  activeCampaign = 'general' as CampaignType,
 }) => {
   const [showCompactHeader, setShowCompactHeader] = useState<boolean>(false);
   const prefersReducedMotion = useReducedMotion();
@@ -64,6 +69,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   const campaignCfg = CAMPAIGN_CONFIG[activeCampaign];
+  const lifecycle = resolveCampaignLifecycle(activeCampaign);
   const isNebiolina = activeCampaign === 'nebiolina';
   const isD2 = activeCampaign === 'general_d2';
 
@@ -72,10 +78,12 @@ export const Header: React.FC<HeaderProps> = ({
     [updatePeriod]
   );
 
-  // Mobile concise cutoff ("Cập nhật 30/11/2026") avoids ever conflicting with official campaign range ("01/11 – 31/12")
-  const mobileCutoffLabel = dataCutoff.endDate
-    ? `Cập nhật ${dataCutoff.endDate}`
-    : dataCutoff.compactRange || campaignCfg.officialShortRange;
+  // Mobile concise cutoff ("Cập nhật 30/11/2026"); never substitutes official campaign end date
+  const mobileCutoffLabel = dataCutoff.isValid
+    ? dataCutoff.endDate
+      ? `Cập nhật ${dataCutoff.endDate}`
+      : dataCutoff.compactRange
+    : UNKNOWN_CUTOFF_LABEL;
 
   const handleScrollTop = () => {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
@@ -128,18 +136,18 @@ export const Header: React.FC<HeaderProps> = ({
                 {/* Inline Program Status on Mobile */}
                 <span
                   className={`sm:hidden inline-flex items-center gap-1 font-bold shrink-0 ${
-                    campaignCfg.isActive ? 'text-emerald-700' : 'text-emerald-800'
+                    lifecycle.isActive ? 'text-emerald-700' : 'text-emerald-800'
                   }`}
                 >
-                  {campaignCfg.isActive ? (
+                  {lifecycle.isActive ? (
                     <>
                       <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>{campaignCfg.statusLabel}</span>
+                      <span>{lifecycle.statusLabel}</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>{campaignCfg.statusLabel}</span>
+                      <span>{lifecycle.statusLabel}</span>
                     </>
                   )}
                 </span>
@@ -177,9 +185,16 @@ export const Header: React.FC<HeaderProps> = ({
                     aria-hidden="true"
                   />
                   <span>CT: {campaignCfg.officialFullRange}</span>
-                  {dataCutoff.endDate && dataCutoff.endDate !== campaignCfg.officialEndDate && (
+                  {dataCutoff.isValid &&
+                    dataCutoff.endDate &&
+                    dataCutoff.endDate !== campaignCfg.officialEndDate && (
+                      <span className="text-slate-600 font-medium">
+                        · Số liệu đến {dataCutoff.endDate}
+                      </span>
+                    )}
+                  {!dataCutoff.isValid && (
                     <span className="text-slate-600 font-medium">
-                      · Số liệu đến {dataCutoff.endDate}
+                      · {UNKNOWN_CUTOFF_LABEL}
                     </span>
                   )}
                 </span>

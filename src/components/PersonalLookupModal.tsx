@@ -1,6 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { SalesRep } from '../types';
 import { formatVND, formatScore } from '../utils/scoreCalculator';
+import {
+  evaluateD2Eligibility,
+  getDisplayTerritory,
+  isUnassignedRep,
+} from '../utils/validateSalesData';
 import {
   X,
   Gift,
@@ -44,40 +49,48 @@ export const PersonalLookupModal: React.FC<PersonalLookupModalProps> = ({
   onCompareRep,
   onShareRep,
 }) => {
-  const [selectedId, setSelectedId] = useState<string>(
-    initialRep ? initialRep.id : salesReps[0]?.id || ''
+  const selectableReps = useMemo(
+    () => salesReps.filter((r) => !isUnassignedRep(r)),
+    [salesReps]
   );
+
+  const [selectedId, setSelectedId] = useState<string>(() => {
+    if (initialRep && !isUnassignedRep(initialRep)) return initialRep.id;
+    return selectableReps[0]?.id || '';
+  });
 
   // Synchronize selectedId whenever initialRep changes
   useEffect(() => {
-    if (initialRep?.id) {
+    if (initialRep?.id && !isUnassignedRep(initialRep)) {
       setSelectedId(initialRep.id);
     }
   }, [initialRep]);
 
-  const currentIndex = salesReps.findIndex((r) => r.id === selectedId);
+  const currentIndex = selectableReps.findIndex((r) => r.id === selectedId);
   const resolvedIndex = currentIndex >= 0 ? currentIndex : 0;
-  const currentRep = salesReps[resolvedIndex] || initialRep || salesReps[0];
+  const currentRep =
+    selectableReps[resolvedIndex] ||
+    (initialRep && !isUnassignedRep(initialRep) ? initialRep : selectableReps[0]);
 
   const handlePrevRep = useCallback(() => {
-    if (salesReps.length <= 1) return;
-    const prevIdx = (resolvedIndex - 1 + salesReps.length) % salesReps.length;
-    const prevRep = salesReps[prevIdx];
+    if (selectableReps.length <= 1) return;
+    const prevIdx = (resolvedIndex - 1 + selectableReps.length) % selectableReps.length;
+    const prevRep = selectableReps[prevIdx];
     if (prevRep) {
       setSelectedId(prevRep.id);
       onSelectRep?.(prevRep);
     }
-  }, [resolvedIndex, salesReps, onSelectRep]);
+  }, [resolvedIndex, selectableReps, onSelectRep]);
 
   const handleNextRep = useCallback(() => {
-    if (salesReps.length <= 1) return;
-    const nextIdx = (resolvedIndex + 1) % salesReps.length;
-    const nextRep = salesReps[nextIdx];
+    if (selectableReps.length <= 1) return;
+    const nextIdx = (resolvedIndex + 1) % selectableReps.length;
+    const nextRep = selectableReps[nextIdx];
     if (nextRep) {
       setSelectedId(nextRep.id);
       onSelectRep?.(nextRep);
     }
-  }, [resolvedIndex, salesReps, onSelectRep]);
+  }, [resolvedIndex, selectableReps, onSelectRep]);
 
   // Lock body scroll & handle ESC / ArrowLeft / ArrowRight while modal is open
   useEffect(() => {
@@ -99,19 +112,20 @@ export const PersonalLookupModal: React.FC<PersonalLookupModalProps> = ({
 
   if (!isOpen || !currentRep) return null;
 
-  const target = currentRep.targetTotal || currentRep.targetT8 || 6;
+  const target = currentRep.targetTotal;
   const completionRate = target > 0 ? Math.round((currentRep.openNew / target) * 100) : 0;
+  const d2Eligibility = isD2 ? evaluateD2Eligibility(currentRep) : null;
   const d2TotalCustomers = currentRep.openNew + currentRep.reCover;
   const d2TotalSku = (currentRep.skuOpenNew ?? 0) + (currentRep.skuReCover ?? 0);
   const d2AvgSku = d2TotalCustomers > 0 ? d2TotalSku / d2TotalCustomers : 0;
 
   // Rank difference with top 1
-  const top1Rep = salesReps.find((r) => r.currentRank === 1);
+  const top1Rep = selectableReps.find((r) => r.currentRank === 1) || salesReps.find((r) => r.currentRank === 1);
   const gapToTop1 = top1Rep ? Number((top1Rep.totalScore - currentRep.totalScore).toFixed(4)) : 0;
 
   const adviceItems: React.ReactNode[] = [];
   if (isD2) {
-    if (currentRep.openNew < target) {
+    if (target > 0 && currentRep.openNew < target) {
       adviceItems.push(
         <li key="d2-open-new">
           Mở mới thêm <strong>{target - currentRep.openNew} KH</strong> để hoàn thành <strong>≥ 100% chỉ tiêu mở mới</strong> (điều kiện bắt buộc xét thưởng &amp; tăng Điểm Độ phủ 50%).
@@ -132,7 +146,7 @@ export const PersonalLookupModal: React.FC<PersonalLookupModalProps> = ({
         </li>
       );
     }
-    if (currentRep.revenue < target * 2500000) {
+    if (target > 0 && currentRep.revenue < target * 2500000) {
       adviceItems.push(
         <li key="d2-rev">
           Đẩy mạnh cả <strong>DS Mở mới &amp; DS Tái phủ</strong> (tỷ trọng 40%) để bứt tốc Tổng điểm.
@@ -140,7 +154,7 @@ export const PersonalLookupModal: React.FC<PersonalLookupModalProps> = ({
       );
     }
   } else {
-    if (currentRep.openNew < target) {
+    if (target > 0 && currentRep.openNew < target) {
       adviceItems.push(
         <li key="open-new">
           Mở mới thêm <strong>{target - currentRep.openNew} điểm bán</strong> để tối đa điểm TC1 (0.60 đ).
@@ -222,7 +236,7 @@ export const PersonalLookupModal: React.FC<PersonalLookupModalProps> = ({
               {currentRep.name}
             </h2>
             <p className="text-xs text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug break-words">
-              <span className="font-bold text-slate-800">{currentRep.territory}</span>
+              <span className="font-bold text-slate-800">{getDisplayTerritory(currentRep.territory)}</span>
               <span className="text-slate-600">·</span>
               <span className="font-semibold text-red-700">{currentRep.region}</span>
             </p>
@@ -241,7 +255,7 @@ export const PersonalLookupModal: React.FC<PersonalLookupModalProps> = ({
                 <span>Chia sẻ</span>
               </button>
             )}
-            {salesReps.length > 1 && (
+            {selectableReps.length > 1 && (
               <>
                 <button
                   type="button"
@@ -552,6 +566,19 @@ export const PersonalLookupModal: React.FC<PersonalLookupModalProps> = ({
 
           {/* Actionable Strategic Advice */}
           <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs space-y-1.5">
+            {d2Eligibility && (
+              <div className="pb-2 mb-1 border-b border-amber-200/80 space-y-0.5">
+                <div className="font-bold text-slate-900">
+                  Trạng thái điều kiện Đợt 2:{' '}
+                  <span className={d2Eligibility.personalTargetMet ? 'text-emerald-800' : 'text-amber-950'}>
+                    {d2Eligibility.personalStatusLabel}
+                  </span>
+                </div>
+                <div className="text-slate-700">
+                  {d2Eligibility.regionalConditionNote}
+                </div>
+              </div>
+            )}
             <div className="font-extrabold text-amber-950 flex items-center gap-1.5">
               {adviceItems.length > 0 ? (
                 <>
@@ -612,7 +639,7 @@ export const PersonalLookupModal: React.FC<PersonalLookupModalProps> = ({
 
         {/* Thumb-Friendly Sticky Modal Footer: Trước / Tiếp + Đóng */}
         <div className="bg-white px-3.5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
-          {salesReps.length > 1 ? (
+          {selectableReps.length > 1 ? (
             <div className="flex items-center gap-1.5 flex-1 sm:flex-none">
               <button
                 type="button"

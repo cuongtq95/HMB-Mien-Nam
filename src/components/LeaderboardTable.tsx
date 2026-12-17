@@ -1,6 +1,14 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { SalesRep } from '../types';
 import { formatVND, formatScore } from '../utils/scoreCalculator';
+import { buildRepSearchIndex, matchesNormalizedSearch } from '../utils/normalizeSearch';
+import {
+  computeRegionalRankMap,
+  evaluateD2Eligibility,
+  getDisplayRepName,
+  getDisplayTerritory,
+  isUnassignedRep,
+} from '../utils/validateSalesData';
 import {
   Search,
   Filter,
@@ -81,18 +89,38 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     { id: 'Nam Miền Trung Tây Nguyên', label: 'Nam MT & Tây Nguyên', shortLabel: 'Nam MT & TN' },
   ];
 
-  // Filtering & Sorting (strictly unchanged business logic)
+  // Pre-normalized Vietnamese search index (accent-insensitive, Đ/đ -> d, zero repeated work)
+  const searchIndexMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof buildRepSearchIndex>>();
+    for (const rep of salesReps) {
+      map.set(
+        rep.id,
+        buildRepSearchIndex({
+          name: rep.name,
+          displayName: getDisplayRepName(rep.name),
+          territory: rep.territory,
+          region: rep.region,
+        })
+      );
+    }
+    return map;
+  }, [salesReps]);
+
+  // Derived regional ranking based strictly on official rank order (never overwrites currentRank)
+  const regionalRankMap = useMemo(
+    () => computeRegionalRankMap(salesReps, selectedRegion),
+    [salesReps, selectedRegion]
+  );
+
+  // Filtering & Sorting (preserves official ranks, scores, and active user filters across refreshes)
   const filteredData = useMemo(() => {
     let result = [...salesReps];
 
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      result = result.filter(
-        (r) =>
-          r.name.toLowerCase().includes(q) ||
-          r.territory.toLowerCase().includes(q) ||
-          r.region.toLowerCase().includes(q)
-      );
+      result = result.filter((r) => {
+        const indexed = searchIndexMap.get(r.id);
+        return indexed ? matchesNormalizedSearch(indexed, searchQuery) : true;
+      });
     }
 
     if (selectedRegion !== 'ALL') {
@@ -104,9 +132,17 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     } else if (selectedStatus === 'ZERO') {
       result = result.filter((r) => r.totalScore === 0 && r.revenue === 0);
     } else if (selectedStatus === 'TOP5') {
-      result = result.filter((r) => r.currentRank <= 5);
+      result = result.filter((r) =>
+        selectedRegion === 'ALL'
+          ? r.currentRank <= 5
+          : (regionalRankMap.get(r.id) ?? Infinity) <= 5
+      );
     } else if (selectedStatus === 'TOP10') {
-      result = result.filter((r) => r.currentRank <= 10);
+      result = result.filter((r) =>
+        selectedRegion === 'ALL'
+          ? r.currentRank <= 10
+          : (regionalRankMap.get(r.id) ?? Infinity) <= 10
+      );
     }
 
     if (onlyMovers) {
@@ -129,7 +165,17 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     });
 
     return result;
-  }, [salesReps, searchQuery, selectedRegion, selectedStatus, onlyMovers, sortField, sortAsc]);
+  }, [
+    salesReps,
+    searchIndexMap,
+    regionalRankMap,
+    searchQuery,
+    selectedRegion,
+    selectedStatus,
+    onlyMovers,
+    sortField,
+    sortAsc,
+  ]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -257,17 +303,42 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
   };
 
   const renderTargetBadge = (rep: SalesRep, completionRate: number) => {
-    const isCompleted = rep.targetTotal > 0 && rep.openNew >= rep.targetTotal;
+    if (rep.targetTotal <= 0) {
+      return (
+        <span
+          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md tabular-nums"
+          title="Chưa giao chỉ tiêu mở mới"
+        >
+          —
+        </span>
+      );
+    }
+    const isCompleted = rep.openNew >= rep.targetTotal;
+    const d2Eligibility = isD2 ? evaluateD2Eligibility(rep) : null;
     if (isCompleted) {
       return (
-        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md tabular-nums">
+        <span
+          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md tabular-nums"
+          title={
+            d2Eligibility
+              ? `${d2Eligibility.personalStatusLabel}. ${d2Eligibility.regionalConditionNote}.`
+              : `Hoàn thành ${completionRate}% chỉ tiêu mở mới`
+          }
+        >
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
           {completionRate}%
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md tabular-nums">
+      <span
+        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md tabular-nums"
+        title={
+          d2Eligibility
+            ? `${d2Eligibility.personalStatusLabel}. ${d2Eligibility.regionalConditionNote}.`
+            : `Đạt ${completionRate}% chỉ tiêu mở mới`
+        }
+      >
         <Clock className="w-3.5 h-3.5 text-slate-600 shrink-0" />
         {completionRate}%
       </span>
@@ -378,7 +449,14 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                 {onCompareRep && (
                   <button
                     type="button"
-                    onClick={() => onCompareRep(filteredData[0] || salesReps[0])}
+                    onClick={() => {
+                      const firstSelectable =
+                        filteredData.find((r) => !isUnassignedRep(r)) ||
+                        salesReps.find((r) => !isUnassignedRep(r)) ||
+                        filteredData[0] ||
+                        salesReps[0];
+                      if (firstSelectable) onCompareRep(firstSelectable);
+                    }}
                     className="min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg flex items-center justify-center gap-1.5 whitespace-normal text-center transition-colors cursor-pointer"
                     title="So sánh trực tiếp 2 nhân sự bất kỳ và đối chiếu biểu đồ"
                   >
@@ -427,6 +505,11 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedStatus('TOP5')}
+                title={
+                  selectedRegion === 'ALL'
+                    ? 'Hiển thị Top 5 toàn miền'
+                    : `Hiển thị Top 5 khu vực ${selectedRegion}`
+                }
                 className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'TOP5'
                     ? 'bg-amber-800 text-white border border-amber-800'
@@ -438,6 +521,11 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedStatus('TOP10')}
+                title={
+                  selectedRegion === 'ALL'
+                    ? 'Hiển thị Top 10 toàn miền'
+                    : `Hiển thị Top 10 khu vực ${selectedRegion}`
+                }
                 className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-normal text-center flex items-center justify-center transition-colors cursor-pointer ${
                   selectedStatus === 'TOP10'
                     ? 'bg-red-700 text-white border border-red-700'
@@ -473,6 +561,9 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
         ) : (
           filteredData.map((rep) => {
             const isTop5 = rep.currentRank <= 5;
+            const isBlankRep = isUnassignedRep(rep);
+            const displayName = getDisplayRepName(rep.name);
+            const displayTerritory = getDisplayTerritory(rep.territory);
             const isExpanded = expandedRepId === rep.id;
             const isSelected = isExpanded || activeRepId === rep.id;
             const completionRate =
@@ -488,7 +579,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                     : isTop5
                     ? 'bg-amber-50/35'
                     : 'bg-white'
-                }`}
+                } ${isBlankRep ? 'opacity-70' : ''}`}
               >
                 {/* Compact Primary Row: Rank + Name + Score + Target % + Expand */}
                 <button
@@ -504,11 +595,15 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="font-extrabold text-[15px] text-slate-900 leading-snug break-words">
-                        {rep.name}
+                      <div
+                        className={`font-extrabold text-[15px] leading-snug break-words ${
+                          isBlankRep ? 'text-slate-600 italic' : 'text-slate-900'
+                        }`}
+                      >
+                        {displayName}
                       </div>
                       <div className="text-xs text-slate-600 mt-0.5 whitespace-normal break-words leading-relaxed font-medium">
-                        <span className="text-slate-800 font-semibold">{rep.territory}</span>
+                        <span className="text-slate-800 font-semibold">{displayTerritory}</span>
                         <span className="mx-1">·</span>
                         <span>{rep.region}</span>
                       </div>
@@ -679,35 +774,37 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                       )}
                     </div>
 
-                    {/* Action buttons (Thumb-friendly 2-col on mobile) */}
-                    <div className={`pt-1 grid ${onShareRep ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveRepId(rep.id);
-                          onViewRep(rep);
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-bold cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5 shrink-0" />
-                        <span>Hồ sơ chi tiết</span>
-                      </button>
-
-                      {onShareRep && (
+                    {/* Action buttons (Thumb-friendly 2-col on mobile; hidden for unassigned territory rows) */}
+                    {!isBlankRep && (
+                      <div className={`pt-1 grid ${onShareRep ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onShareRep(rep);
+                            setActiveRepId(rep.id);
+                            onViewRep(rep);
                           }}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold active:scale-95 transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-bold cursor-pointer"
                         >
-                          <Share2 className="w-3.5 h-3.5 shrink-0" />
-                          <span>Chia sẻ</span>
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                          <span>Hồ sơ chi tiết</span>
                         </button>
-                      )}
-                    </div>
+
+                        {onShareRep && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onShareRep(rep);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold active:scale-95 transition-colors cursor-pointer"
+                          >
+                            <Share2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Chia sẻ</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -871,7 +968,9 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
               ) : (
                 filteredData.map((rep) => {
                   const isTop5 = rep.currentRank <= 5;
-                  const isBlankRep = rep.name.includes('trống');
+                  const isBlankRep = isUnassignedRep(rep);
+                  const displayName = getDisplayRepName(rep.name);
+                  const displayTerritory = getDisplayTerritory(rep.territory);
                   const isExpanded = expandedRepId === rep.id;
                   const isSelected = isExpanded || activeRepId === rep.id;
                   const completionRate =
@@ -896,7 +995,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                             : isTop5
                             ? 'bg-amber-50/25 hover:bg-slate-50'
                             : 'bg-white hover:bg-slate-50'
-                        } ${isBlankRep ? 'opacity-60 italic' : ''}`}
+                        } ${isBlankRep ? 'opacity-65 italic' : ''}`}
                       >
                         {/* Rank */}
                         <td
@@ -913,22 +1012,31 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                         {/* Sales Rep Name + Territory */}
                         <td className="py-3.5 px-3.5 border-b border-slate-100">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveRepId(rep.id);
-                                onViewRep(rep);
-                              }}
-                              className={`font-bold text-sm sm:text-[15px] text-left transition-colors cursor-pointer underline-offset-4 hover:underline break-words ${
-                                isSelected
-                                  ? 'text-red-800 underline'
-                                  : 'text-slate-900 group-hover:text-red-700'
-                              }`}
-                              title={`Xem chi tiết hồ sơ điểm thi đua của ${rep.name}`}
-                            >
-                              {rep.name}
-                            </button>
+                            {isBlankRep ? (
+                              <span
+                                className="font-bold text-sm sm:text-[15px] text-slate-600 break-words"
+                                title="Địa bàn chưa phân công nhân sự"
+                              >
+                                {displayName}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveRepId(rep.id);
+                                  onViewRep(rep);
+                                }}
+                                className={`font-bold text-sm sm:text-[15px] text-left transition-colors cursor-pointer underline-offset-4 hover:underline break-words ${
+                                  isSelected
+                                    ? 'text-red-800 underline'
+                                    : 'text-slate-900 group-hover:text-red-700'
+                                }`}
+                                title={`Xem chi tiết hồ sơ điểm thi đua của ${displayName}`}
+                              >
+                                {displayName}
+                              </button>
+                            )}
                             {rep.currentRank === 1 && (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
                                 Top 1
@@ -936,7 +1044,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                             )}
                           </div>
                           <div className="text-xs text-slate-600 font-medium mt-0.5 whitespace-normal break-words leading-snug">
-                            {rep.territory}
+                            {displayTerritory}
                           </div>
                         </td>
 
@@ -1023,40 +1131,42 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                               <div className="flex items-center justify-between border-b border-slate-200 pb-3 gap-3">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="font-extrabold text-slate-900 text-base">
-                                    {isD2 ? `Chi tiết điểm thi đua: ${rep.name}` : `Chi tiết 3 tiêu chí: ${rep.name}`}
+                                    {isD2 ? `Chi tiết điểm thi đua: ${displayName}` : `Chi tiết 3 tiêu chí: ${displayName}`}
                                   </span>
                                   <span className="text-xs font-medium text-slate-600">
-                                    ({rep.territory} · {rep.region})
+                                    ({displayTerritory} · {rep.region})
                                   </span>
                                 </div>
 
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onViewRep(rep);
-                                    }}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold transition-colors cursor-pointer"
-                                  >
-                                    <Eye className="w-3.5 h-3.5" />
-                                    <span>Hồ sơ chi tiết</span>
-                                  </button>
-
-                                  {onShareRep && (
+                                {!isBlankRep && (
+                                  <div className="flex items-center gap-2 shrink-0">
                                     <button
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        onShareRep(rep);
+                                        onViewRep(rep);
                                       }}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold transition-colors cursor-pointer"
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold transition-colors cursor-pointer"
                                     >
-                                      <Share2 className="w-3.5 h-3.5" />
-                                      <span>Chia sẻ</span>
+                                      <Eye className="w-3.5 h-3.5" />
+                                      <span>Hồ sơ chi tiết</span>
                                     </button>
-                                  )}
-                                </div>
+
+                                    {onShareRep && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          onShareRep(rep);
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold transition-colors cursor-pointer"
+                                      >
+                                        <Share2 className="w-3.5 h-3.5" />
+                                        <span>Chia sẻ</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
                               </div>
 
                               {isD2 ? (
