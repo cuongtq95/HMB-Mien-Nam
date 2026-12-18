@@ -6,6 +6,9 @@ import {
   markAllSourcesRefreshing,
   resolveSourceSyncOutcome,
   buildActiveCampaignSyncToast,
+  getToastDurationMs,
+  SUCCESS_TOAST_DURATION_MS,
+  ERROR_TOAST_DURATION_MS,
 } from '../syncState';
 import {
   safeGetStorage,
@@ -152,6 +155,16 @@ describe('Independent per-source sync state & active-campaign toast accuracy', (
     expect(failedLater.dataUpdatedThrough).toBe('30/11/2026');
     expect(failedLater.dataSource).toBe('live');
   });
+
+  test('P2-03: auto-dismisses success/info sync toasts in 2s while preserving 5s duration for errors/warnings', () => {
+    expect(getToastDurationMs('✅ Đã cập nhật số liệu mới nhất')).toBe(SUCCESS_TOAST_DURATION_MS);
+    expect(SUCCESS_TOAST_DURATION_MS).toBe(2000);
+    expect(getToastDurationMs('ℹ️ Số liệu hiện tại đã là bản mới nhất (không có thay đổi).')).toBe(2000);
+    expect(getToastDurationMs('⚠️ Không thể cập nhật số liệu mới. Đang hiển thị dữ liệu đã lưu gần nhất.')).toBe(
+      ERROR_TOAST_DURATION_MS
+    );
+    expect(getToastDurationMs('⚠️ Chưa thể tải dữ liệu. Vui lòng thử lại.')).toBe(5000);
+  });
 });
 
 describe('Resilient storage service (localStorage disabled / quota exceeded / corrupt cache)', () => {
@@ -224,7 +237,7 @@ describe('Open Access, Security & Strict Design Freeze Invariants', () => {
     expect(rules).toContain('isAdmin()');
   });
 
-  test('enforces STRICT DESIGN FREEZE: zero decorative border-l-4 / border-t-4 re-introduced in components', () => {
+  test('enforces STRICT DESIGN FREEZE & P2-04: zero decorative border-l-4 / border-t-4 / inset side-tab stripes in components', () => {
     const componentsDir = path.join(rootDir, 'src/components');
     const walk = (dir: string): string[] => {
       const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -242,6 +255,7 @@ describe('Open Access, Security & Strict Design Freeze Invariants', () => {
       const content = fs.readFileSync(file, 'utf8');
       expect(content).not.toContain('border-l-4');
       expect(content).not.toContain('border-t-4');
+      expect(content).not.toContain('shadow-[inset_');
     }
   });
 });

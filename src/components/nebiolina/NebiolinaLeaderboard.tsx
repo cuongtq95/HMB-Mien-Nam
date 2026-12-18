@@ -404,9 +404,9 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
       </div>
 
       {/* ======================================================== */}
-      {/* 1. MOBILE CARD VIEW (< md)                               */}
+      {/* 1. MOBILE & TABLET CARD VIEW (< lg)                      */}
       {/* ======================================================== */}
-      <div className="block md:hidden divide-y divide-slate-200">
+      <div className="block lg:hidden divide-y divide-slate-200">
         {filteredReps.length === 0 ? (
           <div className="p-8 text-center text-slate-600 text-sm">
             <p className="font-semibold">Không tìm thấy nhân sự phù hợp điều kiện lọc</p>
@@ -558,32 +558,41 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
       </div>
 
       {/* ======================================================== */}
-      {/* 2. DESKTOP TABLE VIEW (Sticky Header, >= 12px/13-14px)   */}
+      {/* 2. DESKTOP TABLE VIEW (>= lg, zero horizontal scroll)    */}
       {/* ======================================================== */}
-      <div className="hidden md:block">
-        <div className="overflow-auto max-h-[75vh]">
-          <table className="w-full text-left border-separate border-spacing-0 text-[13px] sm:text-sm text-slate-700">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-700 font-bold uppercase tracking-wider text-xs">
+      <div className="hidden lg:block">
+        <div className="overflow-y-auto max-h-[75vh]">
+          <table className="w-full table-fixed text-left border-separate border-spacing-0 text-[13px] xl:text-sm text-slate-700">
+            <colgroup>
+              <col className="w-[7%]" />
+              <col className="w-[19%]" />
+              <col className="w-[19%]" />
+              <col className="w-[13%]" />
+              <col className="w-[15.5%]" />
+              <col className="w-[10.5%]" />
+              <col className="w-[16%]" />
+            </colgroup>
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-700 font-bold uppercase tracking-tight xl:tracking-wider text-xs">
               <tr>
-                <th scope="col" className="bg-slate-50 py-3.5 px-4 text-center w-[84px] border-b border-slate-200">
+                <th scope="col" className="bg-slate-50 py-3 px-1.5 xl:px-2.5 text-center align-bottom leading-tight border-b border-slate-200">
                   Hạng
                 </th>
-                <th scope="col" className="bg-slate-50 py-3.5 px-4 border-b border-slate-200 min-w-[200px]">
+                <th scope="col" className="bg-slate-50 py-3 px-2.5 xl:px-3 text-left align-bottom leading-tight border-b border-slate-200">
                   Nhân viên
                 </th>
-                <th scope="col" className="bg-slate-50 py-3.5 px-4 border-b border-slate-200 whitespace-nowrap">
+                <th scope="col" className="bg-slate-50 py-3 px-2.5 xl:px-3 text-left align-bottom leading-tight border-b border-slate-200">
                   Khu vực / Địa bàn
                 </th>
-                <th scope="col" className="bg-slate-50 py-3.5 px-4 text-right border-b border-slate-200 whitespace-nowrap">
+                <th scope="col" className="bg-slate-50 py-3 px-2 xl:px-3 text-center align-bottom leading-tight border-b border-slate-200">
                   Điểm bán mới (60%)
                 </th>
-                <th scope="col" className="bg-slate-50 py-3.5 px-4 text-right border-b border-slate-200 whitespace-nowrap">
+                <th scope="col" className="bg-slate-50 py-3 px-2 xl:px-3 text-right align-bottom leading-tight border-b border-slate-200">
                   Doanh số mở mới (40%)
                 </th>
-                <th scope="col" className="bg-slate-50 py-3.5 px-4 text-right border-b border-slate-200 whitespace-nowrap">
+                <th scope="col" className="bg-slate-50 py-3 px-2 xl:px-3 text-right align-bottom leading-tight border-b border-slate-200">
                   Tổng điểm
                 </th>
-                <th scope="col" className="bg-slate-50 py-3.5 px-4 text-center border-b border-slate-200 whitespace-nowrap">
+                <th scope="col" className="bg-slate-50 py-3 px-2 xl:px-3 text-center align-bottom leading-tight border-b border-slate-200">
                   Điều kiện xét giải
                 </th>
               </tr>
@@ -620,12 +629,8 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
                       className={`group transition-colors cursor-pointer ${rowBg}`}
                     >
                       {/* Rank */}
-                      <td
-                        className={`py-3.5 px-4 text-center whitespace-nowrap border-b border-slate-100 ${
-                          isSelected ? 'shadow-[inset_4px_0_0_0_#92400e]' : ''
-                        }`}
-                      >
-                        <div className="flex flex-col items-center justify-center">
+                      <td className="py-3 px-1.5 xl:px-2.5 text-center border-b border-slate-100 align-middle">
+                        <div className="flex flex-col items-center justify-center gap-0.5">
                           <span
                             className={`inline-flex items-center justify-center w-8 h-8 rounded-lg font-mono font-extrabold text-xs tabular-nums ${
                               rep.currentRank === 1
@@ -644,7 +649,7 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
                       </td>
 
                       {/* Sales Rep Name */}
-                      <td className="py-3.5 px-4 border-b border-slate-100">
+                      <td className="py-3 px-2.5 xl:px-3 border-b border-slate-100 align-middle">
                         <div className="flex flex-col items-start min-w-0">
                           <button
                             type="button"
@@ -653,7 +658,7 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
                               setActiveRepId(rep.id);
                               onSelectRep(rep);
                             }}
-                            className="font-bold text-sm sm:text-[15px] text-left text-slate-900 hover:text-amber-900 hover:underline underline-offset-4 transition-colors cursor-pointer break-words"
+                            className="font-bold text-sm xl:text-[15px] text-left text-slate-900 hover:text-amber-900 hover:underline underline-offset-4 transition-colors cursor-pointer break-words leading-snug"
                             title="Nhấn để xem bảng dữ liệu chi tiết"
                           >
                             {rep.name}
@@ -667,17 +672,17 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
                       </td>
 
                       {/* Region / Territory */}
-                      <td className="py-3.5 px-4 border-b border-slate-100">
-                        <div className="text-slate-900 font-semibold whitespace-normal break-words">{getDisplayTerritory(rep.territory)}</div>
-                        <div className="text-xs text-slate-600 whitespace-normal break-words">{rep.region}</div>
+                      <td className="py-3 px-2.5 xl:px-3 border-b border-slate-100 align-middle">
+                        <div className="text-slate-900 font-semibold whitespace-normal break-words leading-snug">{getDisplayTerritory(rep.territory)}</div>
+                        <div className="text-xs text-slate-600 whitespace-normal break-words leading-snug mt-0.5">{rep.region}</div>
                       </td>
 
                       {/* Open New */}
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap border-b border-slate-100 font-mono tabular-nums">
-                        <div className="font-bold text-slate-900">
+                      <td className="py-3 px-2 xl:px-3 text-center border-b border-slate-100 font-mono tabular-nums align-middle">
+                        <div className="font-bold text-slate-900 leading-snug">
                           {rep.openNewCount}
-                          <span className="text-slate-600 font-normal"> / 5</span>
-                          <span className="ml-1.5 text-xs font-bold text-emerald-700">
+                          <span className="text-slate-600 font-normal">/5</span>
+                          <span className="ml-1 text-xs font-bold text-emerald-700">
                             ({(rep.openNewRatio * 100).toFixed(0)}%)
                           </span>
                         </div>
@@ -687,20 +692,20 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
                       </td>
 
                       {/* New Revenue */}
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap border-b border-slate-100 font-mono tabular-nums">
-                        <div className="font-bold text-slate-900">
+                      <td className="py-3 px-2 xl:px-3 text-right border-b border-slate-100 font-mono tabular-nums align-middle">
+                        <div className="font-bold text-slate-900 leading-snug">
                           {formatCurrency(rep.newRevenue)}
                         </div>
-                        <div className="text-xs text-slate-600 mt-0.5">
+                        <div className="text-xs text-slate-600 mt-0.5 leading-snug">
                           {(rep.revenueRatio * 100).toFixed(0)}% ·{' '}
                           <strong className="text-amber-900">{rep.revenueScore.toFixed(3)}</strong>
                         </div>
                       </td>
 
                       {/* Total Score */}
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap border-b border-slate-100 font-mono tabular-nums">
+                      <td className="py-3 px-2 xl:px-3 text-right border-b border-slate-100 font-mono tabular-nums align-middle">
                         <span
-                          className={`inline-block text-sm font-extrabold px-2.5 py-1 rounded-lg ${
+                          className={`inline-block text-[13px] xl:text-sm font-extrabold px-2 py-1 rounded-lg whitespace-nowrap ${
                             isSelected
                               ? 'bg-amber-800 text-white'
                               : 'bg-amber-50 text-amber-950 border border-amber-200'
@@ -714,19 +719,19 @@ export const NebiolinaLeaderboard: React.FC<NebiolinaLeaderboardProps> = ({
                       </td>
 
                       {/* Qualification Status */}
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap border-b border-slate-100">
+                      <td className="py-3 px-2 xl:px-3 text-center border-b border-slate-100 align-middle">
                         {rep.isQualified ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-200">
+                          <span className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-200 leading-tight">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                             <span>Đủ ĐK xét giải</span>
                           </span>
                         ) : (
-                          <div className="flex flex-col items-center gap-0.5">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-950 border border-amber-300">
+                          <div className="flex flex-col items-center gap-1">
+                            <span className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-950 border border-amber-300 leading-tight">
                               <AlertTriangle className="w-3.5 h-3.5 text-amber-800 shrink-0" />
                               <span>Chưa đạt 2 ĐK</span>
                             </span>
-                            <span className="text-xs text-slate-600">
+                            <span className="text-xs text-slate-600 leading-snug whitespace-normal break-words">
                               {formatUnmetConditions(rep.unmetConditions, isPrivateMode).join(', ')}
                             </span>
                           </div>

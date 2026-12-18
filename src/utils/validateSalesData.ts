@@ -200,3 +200,47 @@ export function summarizeSalesDataset(reps: SalesRep[]): SalesDatasetSummary {
     totalScore: Number(totalScore.toFixed(4)),
   };
 }
+
+/**
+ * Định dạng tỷ trọng doanh số mở mới / tổng doanh số (chỉ lớp hiển thị, không làm biến đổi dữ liệu gốc).
+ * - Khi totalSales <= 0 hoặc null/undefined/NaN, hoặc newRevenue không hợp lệ -> trả về "—".
+ * - Khi totalSales > 0 và newRevenue = 0 -> "0.0%".
+ * - Không clamp nếu dữ liệu thực tế vượt 100%.
+ */
+export function formatRevenueRatioPercent(
+  newRevenue: number | null | undefined,
+  totalSales: number | null | undefined
+): string {
+  if (typeof totalSales !== 'number' || !Number.isFinite(totalSales) || totalSales <= 0) {
+    return '—';
+  }
+  if (typeof newRevenue !== 'number' || !Number.isFinite(newRevenue)) {
+    return '—';
+  }
+  const ratio = (newRevenue / totalSales) * 100;
+  if (!Number.isFinite(ratio)) {
+    return '—';
+  }
+  return `${ratio.toFixed(1)}%`;
+}
+
+/**
+ * Chống hiện tượng straggler (ký tự/số ngắn đứng lẻ trên dòng cuối như "1)", "2)") ở lớp hiển thị
+ * bằng non-breaking space (\u00A0) giữa từ đứng trước và số hoặc từ cuối ngắn.
+ * Không thay đổi giá trị dữ liệu gốc, không dùng whitespace-nowrap cho cả chuỗi dài.
+ */
+export function formatPreventStragglerText(text: string | null | undefined): string {
+  if (!text) return '';
+  const normalized = text.trim().replace(/\s+/g, ' ');
+  if (!normalized) return '';
+
+  // Gắn từ đứng trước với số theo sau (VD: "Hồ Chí Minh 1" -> "Hồ Chí Minh\u00A01", "Quận 12" -> "Quận\u00A012")
+  let formatted = normalized.replace(/(\S)\s+(\d+[A-Za-zÀ-ỹ]*)/gu, '$1\u00A0$2');
+
+  // Với cụm ngắn (VD: tên khu vực như "Hồ Chí Minh 1", "Miền Tây"), gắn thêm cặp từ cuối tránh rớt 1 từ lẻ
+  if (formatted.length <= 28) {
+    formatted = formatted.replace(/(\S+)\s+(\S+)$/u, '$1\u00A0$2');
+  }
+
+  return formatted;
+}

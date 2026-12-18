@@ -15,6 +15,8 @@ import {
   evaluateD2Eligibility,
   computeRegionalRankMap,
   summarizeSalesDataset,
+  formatRevenueRatioPercent,
+  formatPreventStragglerText,
   UNASSIGNED_REP_DISPLAY_NAME,
   MISSING_TERRITORY_DISPLAY_NAME,
 } from '../validateSalesData';
@@ -288,5 +290,41 @@ describe('Formatting & safe numeric rendering', () => {
     expect(formatScore(NaN)).toBe(UNAVAILABLE_VALUE_LABEL);
     expect(formatScore(0.7941, 4)).toBe('0.7941');
     expect(formatInteger(NaN)).toBe(UNAVAILABLE_VALUE_LABEL);
+  });
+
+  test('P1-01: formats Nebiolina revenue ratio accurately without 100% fallback on zero/invalid totalSales', () => {
+    // totalSales = 0 -> "—" (NEVER "100%")
+    expect(formatRevenueRatioPercent(0, 0)).toBe('—');
+    expect(formatRevenueRatioPercent(5_000_000, 0)).toBe('—');
+    // totalSales null / undefined / NaN / negative -> "—"
+    expect(formatRevenueRatioPercent(5_000_000, null)).toBe('—');
+    expect(formatRevenueRatioPercent(5_000_000, undefined)).toBe('—');
+    expect(formatRevenueRatioPercent(5_000_000, NaN)).toBe('—');
+    expect(formatRevenueRatioPercent(5_000_000, -100)).toBe('—');
+    // newRevenue invalid -> "—"
+    expect(formatRevenueRatioPercent(NaN, 10_000_000)).toBe('—');
+    expect(formatRevenueRatioPercent(null, 10_000_000)).toBe('—');
+    expect(formatRevenueRatioPercent(undefined, 10_000_000)).toBe('—');
+    // totalSales > 0 & newRevenue = 0 -> "0.0%"
+    expect(formatRevenueRatioPercent(0, 20_000_000)).toBe('0.0%');
+    // equal -> "100.0%"
+    expect(formatRevenueRatioPercent(20_000_000, 20_000_000)).toBe('100.0%');
+    // normal fraction -> exact 1 decimal
+    expect(formatRevenueRatioPercent(15_406_484, 25_149_075)).toBe('61.3%');
+    // > 100% NOT clamped
+    expect(formatRevenueRatioPercent(25_000_000, 20_000_000)).toBe('125.0%');
+  });
+
+  test('P2-05: prevents straggler trailing numbers/tokens using non-breaking spaces without mutating semantic text', () => {
+    expect(formatPreventStragglerText('Hồ Chí Minh 1')).toBe('Hồ Chí Minh\u00A01');
+    expect(formatPreventStragglerText('Hồ Chí Minh 2')).toBe('Hồ Chí Minh\u00A02');
+    expect(formatPreventStragglerText('Bình Định 1')).toBe('Bình Định\u00A01');
+    expect(formatPreventStragglerText('Đắk Lắk 2')).toBe('Đắk Lắk\u00A02');
+    expect(formatPreventStragglerText('Miền Tây')).toBe('Miền\u00A0Tây');
+    expect(formatPreventStragglerText('Miền Trung')).toBe('Miền\u00A0Trung');
+    expect(formatPreventStragglerText('Nam Miền Trung Tây Nguyên')).toBe('Nam Miền Trung Tây\u00A0Nguyên');
+    expect(formatPreventStragglerText('Quận 12, H. Hóc Môn, H. Củ Chi')).toContain('Quận\u00A012');
+    expect(formatPreventStragglerText('')).toBe('');
+    expect(formatPreventStragglerText(null)).toBe('');
   });
 });

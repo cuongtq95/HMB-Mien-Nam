@@ -1,6 +1,7 @@
 import React from 'react';
 import { SalesRep } from '../types';
 import { formatVND, formatScore } from '../utils/scoreCalculator';
+import { formatPreventStragglerText, getDisplayTerritory } from '../utils/validateSalesData';
 import { Trophy, Store, Target, CheckCircle2 } from 'lucide-react';
 
 interface StatsOverviewProps {
@@ -167,8 +168,11 @@ export const StatsOverview: React.FC<StatsOverviewProps> = ({
                   <p className="text-sm sm:text-base font-extrabold text-slate-900 whitespace-normal break-words leading-snug">
                     {top1.name}
                   </p>
-                  <p className="text-xs text-slate-600 whitespace-normal break-words mt-0.5 sm:mt-1 font-medium leading-relaxed">
-                    {top1.territory} ({top1.region})
+                  <p className="text-xs text-slate-600 whitespace-normal break-words text-pretty mt-0.5 sm:mt-1 font-medium leading-relaxed">
+                    {formatPreventStragglerText(getDisplayTerritory(top1.territory))}{' '}
+                    <span className="inline-block">
+                      ({formatPreventStragglerText(top1.region)})
+                    </span>
                   </p>
                 </>
               ) : (

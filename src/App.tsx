@@ -56,7 +56,7 @@ import {
   markAllSourcesRefreshing,
   resolveSourceSyncOutcome,
   buildActiveCampaignSyncToast,
-  getCampaignPrimarySourceKey,
+  getToastDurationMs,
 } from './utils/syncState';
 
 // Lazy-loaded heavy charts, podiums & modals (code-split out of initial bundle)
@@ -386,11 +386,17 @@ export default function App() {
     honoreesMode?: boolean;
   }>({ isOpen: false, initialRegion: 'ALL', honoreesMode: false });
 
-  // Stale-While-Revalidate: render immediately (0s wait) if localStorage already has cached data
-  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(() => {
-    const initial = getInitialCampaign();
-    return !hasCachedDataForCampaign(initial);
-  });
+  // Per-campaign Stale-While-Revalidate readiness:
+  // - Returning visit with valid cache renders immediately (0ms wait, never shows full-page skeleton again)
+  // - First visit without cache exits skeleton as soon as the active campaign's own Google Sheet responds
+  type CampaignLoadStatus = 'ready' | 'loading' | 'error';
+  const [campaignLoadState, setCampaignLoadState] = useState<
+    Record<CampaignType, CampaignLoadStatus>
+  >(() => ({
+    general_d2: hasCachedDataForCampaign('general_d2') ? 'ready' : 'loading',
+    nebiolina: hasCachedDataForCampaign('nebiolina') ? 'ready' : 'loading',
+    general: hasCachedDataForCampaign('general') ? 'ready' : 'loading',
+  }));
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(() => {
     try {
@@ -419,6 +425,7 @@ export default function App() {
   const syncAbortControllerRef = useRef<AbortController | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const activeCampaignRef = useRef<CampaignType>(activeCampaign);
+  const hasAnyModalOpenRef = useRef<boolean>(false);
   const sourceSyncStateRef = useRef<SyncStateMap>(
     createInitialSyncState({
       general_d2: {
@@ -455,6 +462,20 @@ export default function App() {
   useEffect(() => {
     nebiolinaL1DateRangeRef.current = nebiolinaL1DateRange;
   }, [nebiolinaL1DateRange]);
+
+  const hasAnyModalOpen =
+    isRulesOpen ||
+    isNebiolinaRulesOpen ||
+    isNebDetailModalOpen ||
+    isGiftModalOpen ||
+    isLookupOpen ||
+    isCompareOpen ||
+    Boolean(shareCardTarget) ||
+    topShareModal.isOpen;
+
+  useEffect(() => {
+    hasAnyModalOpenRef.current = hasAnyModalOpen;
+  }, [hasAnyModalOpen]);
 
   useEffect(() => {
     return () => {
@@ -541,196 +562,35 @@ export default function App() {
     }
   };
 
-  // Show temporary toast message (with safe timer cleanup)
-  const showToast = useCallback((msg: string) => {
+  // Show temporary toast message (2s for success/info, 5s for errors/warnings, no stacking, safe timer cleanup)
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setSyncToastMessage(null);
+  }, []);
+
+  const showToast = useCallback((msg: string, durationOverrideMs?: number) => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
+    const durationMs = durationOverrideMs ?? getToastDurationMs(msg);
     setSyncToastMessage(msg);
     toastTimerRef.current = window.setTimeout(() => {
       setSyncToastMessage((curr) => (curr === msg ? null : curr));
       toastTimerRef.current = null;
-    }, 3500);
+    }, durationMs);
   }, []);
 
-  // Sync with Google Sheets (Stale-While-Revalidate + AbortController race protection + per-source isolation)
-  const handleSyncWithGoogleSheets = useCallback(async (isManualTrigger = false) => {
-    const requestId = ++syncRequestIdRef.current;
-    syncAbortControllerRef.current?.abort();
-    const controller = new AbortController();
-    syncAbortControllerRef.current = controller;
-    const { signal } = controller;
-
-    const prevSyncSnapshot = sourceSyncStateRef.current;
-    sourceSyncStateRef.current = markAllSourcesRefreshing(prevSyncSnapshot, new Date().toISOString());
-    setIsSyncing(true);
-    try {
-      const [
-        giftsResult,
-        thiDuaResult,
-        nebiolinaResult,
-        thiDuaD2Result,
-        giftsD2Result,
-      ] = await Promise.allSettled([
-        fetchLiveGiftInventory('quà tặng', 'gift', signal),
-        fetchLiveThiDuaData('Thi đua', 'hmb', '', signal),
-        fetchLiveNebiolinaData('Nebiolina', 'neb', signal),
-        fetchLiveThiDuaD2Data('Thi đua (D2)', 'hmb-d2', '', signal),
-        fetchLiveGiftInventoryD2(signal),
-      ]);
-
-      // Drop stale response if a newer sync request was initiated or component unmounted
-      if (signal.aborted || requestId !== syncRequestIdRef.current) {
-        return;
-      }
-
-      const liveGifts =
-        giftsResult.status === 'fulfilled' && giftsResult.value.length > 0 ? giftsResult.value : null;
-      const liveThiDua =
-        thiDuaResult.status === 'fulfilled' && thiDuaResult.value.reps.length > 0 ? thiDuaResult.value : null;
-      const liveNebiolina =
-        nebiolinaResult.status === 'fulfilled' && nebiolinaResult.value.reps.length > 0
-          ? nebiolinaResult.value
-          : null;
-      const liveThiDuaD2 =
-        thiDuaD2Result.status === 'fulfilled' && thiDuaD2Result.value.reps.length > 0
-          ? thiDuaD2Result.value
-          : null;
-      const liveGiftsD2 =
-        giftsD2Result.status === 'fulfilled' && giftsD2Result.value.length > 0
-          ? giftsD2Result.value
-          : null;
-
-      const extractFailureReason = (settled: PromiseSettledResult<unknown>): string =>
-        settled.status === 'rejected'
-          ? settled.reason instanceof Error
-            ? settled.reason.message
-            : String(settled.reason)
-          : 'Dữ liệu trống hoặc không hợp lệ';
-
-      const now = new Date();
-      const nowIso = now.toISOString();
-      let autoSavedHistoryCount = 0;
-
-      // Apply only validated & changed payloads per source (no redundant state/storage writes)
-      let giftsChanged = false;
-      if (liveGifts) {
-        const serialized = JSON.stringify(liveGifts);
-        giftsChanged = serialized !== dataSignatureRef.current.gifts;
-        if (giftsChanged) {
-          dataSignatureRef.current.gifts = serialized;
-          setGiftInventory(liveGifts);
-          safeSetStorage(INVENTORY_STORAGE_KEY, serialized);
-        }
-      }
-
-      let giftsD2Changed = false;
-      if (liveGiftsD2) {
-        const serialized = JSON.stringify(liveGiftsD2);
-        giftsD2Changed = serialized !== dataSignatureRef.current.giftsD2;
-        if (giftsD2Changed) {
-          dataSignatureRef.current.giftsD2 = serialized;
-          setGiftInventoryD2(liveGiftsD2);
-          safeSetStorage(INVENTORY_D2_STORAGE_KEY, serialized);
-        }
-      }
-
-      let thiDuaChanged = false;
-      if (liveThiDua) {
-        const serialized = JSON.stringify(liveThiDua.reps);
-        thiDuaChanged = serialized !== dataSignatureRef.current.thiDua;
-        if (thiDuaChanged) {
-          dataSignatureRef.current.thiDua = serialized;
-          setSalesReps(liveThiDua.reps);
-          safeSetStorage(LOCAL_STORAGE_KEY, serialized);
-        }
-        if (liveThiDua.updatePeriod && isValidSheetCutoffString(liveThiDua.updatePeriod)) {
-          setUpdatePeriod(liveThiDua.updatePeriod);
-          safeSetStorage('hmb_update_period', liveThiDua.updatePeriod);
-        }
-      }
-
-      let thiDuaD2Changed = false;
-      if (liveThiDuaD2) {
-        const serialized = JSON.stringify(liveThiDuaD2.reps);
-        thiDuaD2Changed = serialized !== dataSignatureRef.current.thiDuaD2;
-        if (thiDuaD2Changed) {
-          dataSignatureRef.current.thiDuaD2 = serialized;
-          setSalesRepsD2(liveThiDuaD2.reps);
-          safeSetStorage(LOCAL_STORAGE_D2_KEY, serialized);
-        }
-        if (liveThiDuaD2.updatePeriod && isValidSheetCutoffString(liveThiDuaD2.updatePeriod)) {
-          setD2UpdatePeriod(liveThiDuaD2.updatePeriod);
-          safeSetStorage('hmb_d2_update_period', liveThiDuaD2.updatePeriod);
-        }
-      }
-
-      let nebiolinaChanged = false;
-      if (liveNebiolina) {
-        const serialized = JSON.stringify(liveNebiolina.reps);
-        nebiolinaChanged = serialized !== dataSignatureRef.current.nebiolina;
-        if (nebiolinaChanged) {
-          dataSignatureRef.current.nebiolina = serialized;
-          setNebiolinaReps(liveNebiolina.reps);
-          safeSetStorage(NEBIOLINA_STORAGE_KEY, serialized);
-        }
-        if (liveNebiolina.period) {
-          setNebiolinaPeriod(liveNebiolina.period);
-          safeSetStorage('hmb_nebiolina_period', liveNebiolina.period);
-        }
-        if (liveNebiolina.l1DateRange && isValidSheetCutoffString(liveNebiolina.l1DateRange)) {
-          setNebiolinaL1DateRange(liveNebiolina.l1DateRange);
-          safeSetStorage('hmb_nebiolina_l1', liveNebiolina.l1DateRange);
-        }
-      }
-
-      const nextSyncState: SyncStateMap = {
-        gifts_d1: resolveSourceSyncOutcome(prevSyncSnapshot.gifts_d1, {
-          ok: Boolean(liveGifts),
-          dataChanged: giftsChanged,
-          nowIso,
-          errorMessage: liveGifts ? null : extractFailureReason(giftsResult),
-        }),
-        general: resolveSourceSyncOutcome(prevSyncSnapshot.general, {
-          ok: Boolean(liveThiDua),
-          dataChanged: thiDuaChanged,
-          nowIso,
-          dataUpdatedThrough: liveThiDua ? parseSheetDataCutoff(liveThiDua.updatePeriod).endDate : null,
-          errorMessage: liveThiDua ? null : extractFailureReason(thiDuaResult),
-        }),
-        nebiolina: resolveSourceSyncOutcome(prevSyncSnapshot.nebiolina, {
-          ok: Boolean(liveNebiolina),
-          dataChanged: nebiolinaChanged,
-          nowIso,
-          dataUpdatedThrough: liveNebiolina ? parseSheetDataCutoff(liveNebiolina.l1DateRange).endDate : null,
-          errorMessage: liveNebiolina ? null : extractFailureReason(nebiolinaResult),
-        }),
-        general_d2: resolveSourceSyncOutcome(prevSyncSnapshot.general_d2, {
-          ok: Boolean(liveThiDuaD2),
-          dataChanged: thiDuaD2Changed,
-          nowIso,
-          dataUpdatedThrough: liveThiDuaD2 ? parseSheetDataCutoff(liveThiDuaD2.updatePeriod).endDate : null,
-          errorMessage: liveThiDuaD2 ? null : extractFailureReason(thiDuaD2Result),
-        }),
-        gifts_d2: resolveSourceSyncOutcome(prevSyncSnapshot.gifts_d2, {
-          ok: Boolean(liveGiftsD2),
-          dataChanged: giftsD2Changed,
-          nowIso,
-          errorMessage: liveGiftsD2 ? null : extractFailureReason(giftsD2Result),
-        }),
-      };
-
-      (Object.keys(nextSyncState) as Array<keyof SyncStateMap>).forEach((key) => {
-        if (nextSyncState[key].errorMessage) {
-          console.warn(
-            `Sync failed for source "${key}" (keeping last valid data):`,
-            nextSyncState[key].errorMessage
-          );
-        }
-      });
-      sourceSyncStateRef.current = nextSyncState;
-
-      // Lazy-load Firestore baselines/snapshots & optional Admin auto-sync without blocking main sheet rendering
+  // Non-blocking background Firebase baseline/snapshot loader (NEVER delays main leaderboard rendering)
+  const loadFirebaseHistoryInBackground = useCallback(
+    async (
+      requestId: number,
+      signal: AbortSignal,
+      d2LivePromise: Promise<{ reps: SalesRep[]; updatePeriod: string } | null>,
+      nebLivePromise: Promise<{ reps: NebiolinaRep[]; period: string; l1DateRange: string } | null>
+    ) => {
       try {
         const { firebaseApp, historyService } = await loadFirebaseBundle();
         if (signal.aborted || requestId !== syncRequestIdRef.current) return;
@@ -762,6 +622,11 @@ export default function App() {
         if (fbD2Snapshots) setD2Snapshots(fbD2Snapshots);
 
         if (firebaseApp.isAdminUser(firebaseApp.auth.currentUser)) {
+          const [liveThiDuaD2, liveNebiolina] = await Promise.all([d2LivePromise, nebLivePromise]);
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return;
+
+          let autoSavedHistoryCount = 0;
+
           if (liveThiDuaD2 && liveThiDuaD2.reps.length > 0) {
             try {
               const syncRes = await historyService.autoSyncCampaignBaseline({
@@ -772,7 +637,9 @@ export default function App() {
               if (syncRes.doc) setD2BaselineDoc(syncRes.doc);
               if (syncRes.action === 'initialized' || syncRes.action === 'rotated') {
                 autoSavedHistoryCount++;
-                const refreshed = await historyService.fetchCampaignSnapshots('general_d2').catch(() => []);
+                const refreshed = await historyService
+                  .fetchCampaignSnapshots('general_d2')
+                  .catch(() => []);
                 if (refreshed.length > 0) setD2Snapshots(refreshed);
               }
             } catch (err) {
@@ -790,57 +657,387 @@ export default function App() {
               if (syncRes.doc) setNebBaselineDoc(syncRes.doc);
               if (syncRes.action === 'initialized' || syncRes.action === 'rotated') {
                 autoSavedHistoryCount++;
-                const refreshed = await historyService.fetchCampaignSnapshots('nebiolina').catch(() => []);
+                const refreshed = await historyService
+                  .fetchCampaignSnapshots('nebiolina')
+                  .catch(() => []);
                 if (refreshed.length > 0) setNebSnapshots(refreshed);
               }
             } catch (err) {
               console.warn('Could not auto-sync Nebiolina history to Firestore:', err);
             }
           }
+
+          if (autoSavedHistoryCount > 0 && !signal.aborted && requestId === syncRequestIdRef.current) {
+            showToast('✅ Đã tự động lưu mốc lịch sử mới lên Firebase!');
+          }
         }
       } catch (fbErr) {
         console.warn('Could not load lazy Firebase history module:', fbErr);
       }
+    },
+    [showToast]
+  );
 
-      if (signal.aborted || requestId !== syncRequestIdRef.current) return;
+  // Sync with Google Sheets:
+  // - Active campaign is prioritized first and unlocks the UI the instant its own sheet responds
+  // - Other campaigns, gifts, and Firebase history resolve independently without blocking the active view
+  const handleSyncWithGoogleSheets = useCallback(
+    async (isManualTrigger = false) => {
+      const requestId = ++syncRequestIdRef.current;
+      syncAbortControllerRef.current?.abort();
+      const controller = new AbortController();
+      syncAbortControllerRef.current = controller;
+      const { signal } = controller;
 
-      const currentActiveCampaign = activeCampaignRef.current;
-      const activePrimaryKey = getCampaignPrimarySourceKey(currentActiveCampaign);
-      const activePrimarySucceeded =
-        nextSyncState[activePrimaryKey].status === 'success' ||
-        nextSyncState[activePrimaryKey].status === 'unchanged';
+      const prevSyncSnapshot = sourceSyncStateRef.current;
+      sourceSyncStateRef.current = markAllSourcesRefreshing(
+        prevSyncSnapshot,
+        new Date().toISOString()
+      );
+      setIsSyncing(true);
 
-      if (activePrimarySucceeded) {
-        setLastSyncTime(now);
-        safeSetStorage(LAST_SYNC_TIME_KEY, nowIso);
+      // Only transition campaigns currently in error state back to loading (never wipe a ready cache/view)
+      setCampaignLoadState((prev) => ({
+        general_d2: prev.general_d2 === 'error' ? 'loading' : prev.general_d2,
+        nebiolina: prev.nebiolina === 'error' ? 'loading' : prev.nebiolina,
+        general: prev.general === 'error' ? 'loading' : prev.general,
+      }));
+
+      const extractErrorMessage = (err: unknown): string =>
+        err instanceof Error ? err.message : String(err || 'Dữ liệu trống hoặc không hợp lệ');
+
+      const notifyActiveCampaignOutcome = (
+        campaign: CampaignType,
+        succeeded: boolean,
+        now: Date,
+        nowIso: string
+      ) => {
+        if (campaign !== activeCampaignRef.current) return;
+
+        if (succeeded) {
+          setLastSyncTime(now);
+          safeSetStorage(LAST_SYNC_TIME_KEY, nowIso);
+        }
+
+        const toastMsg = buildActiveCampaignSyncToast({
+          activeCampaign: campaign,
+          prevState: prevSyncSnapshot,
+          nextState: sourceSyncStateRef.current,
+          isManualTrigger,
+          hasShownInitialToast: hasShownInitialSwrToastRef.current,
+          autoSavedHistoryCount: 0,
+        });
+
+        if (toastMsg && (isManualTrigger || !hasAnyModalOpenRef.current)) {
+          hasShownInitialSwrToastRef.current = true;
+          showToast(toastMsg);
+        }
+      };
+
+      const runD2Sync = async (): Promise<{ reps: SalesRep[]; updatePeriod: string } | null> => {
+        try {
+          const live = await fetchLiveThiDuaD2Data('Thi đua (D2)', 'hmb-d2', '', signal);
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return null;
+
+          const now = new Date();
+          const nowIso = now.toISOString();
+          if (live && live.reps.length > 0) {
+            const serialized = JSON.stringify(live.reps);
+            const changed = serialized !== dataSignatureRef.current.thiDuaD2;
+            if (changed) {
+              dataSignatureRef.current.thiDuaD2 = serialized;
+              setSalesRepsD2(live.reps);
+              safeSetStorage(LOCAL_STORAGE_D2_KEY, serialized);
+            }
+            if (live.updatePeriod && isValidSheetCutoffString(live.updatePeriod)) {
+              setD2UpdatePeriod(live.updatePeriod);
+              safeSetStorage('hmb_d2_update_period', live.updatePeriod);
+            }
+            sourceSyncStateRef.current = {
+              ...sourceSyncStateRef.current,
+              general_d2: resolveSourceSyncOutcome(prevSyncSnapshot.general_d2, {
+                ok: true,
+                dataChanged: changed,
+                nowIso,
+                dataUpdatedThrough: parseSheetDataCutoff(live.updatePeriod).endDate,
+              }),
+            };
+            setCampaignLoadState((prev) =>
+              prev.general_d2 === 'ready' ? prev : { ...prev, general_d2: 'ready' }
+            );
+            notifyActiveCampaignOutcome('general_d2', true, now, nowIso);
+            return live;
+          }
+          throw new Error('Dữ liệu trống hoặc không hợp lệ');
+        } catch (err) {
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return null;
+          const now = new Date();
+          const nowIso = now.toISOString();
+          const errMsg = extractErrorMessage(err);
+          console.warn('Sync failed for source "general_d2" (keeping last valid data):', errMsg);
+          const nextRec = resolveSourceSyncOutcome(prevSyncSnapshot.general_d2, {
+            ok: false,
+            dataChanged: false,
+            nowIso,
+            errorMessage: errMsg,
+          });
+          sourceSyncStateRef.current = { ...sourceSyncStateRef.current, general_d2: nextRec };
+          setCampaignLoadState((prev) => ({
+            ...prev,
+            general_d2: nextRec.status === 'stale' ? 'ready' : 'error',
+          }));
+          notifyActiveCampaignOutcome('general_d2', false, now, nowIso);
+          return null;
+        }
+      };
+
+      const runNebiolinaSync = async (): Promise<{
+        reps: NebiolinaRep[];
+        period: string;
+        l1DateRange: string;
+      } | null> => {
+        try {
+          const live = await fetchLiveNebiolinaData('Nebiolina', 'neb', signal);
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return null;
+
+          const now = new Date();
+          const nowIso = now.toISOString();
+          if (live && live.reps.length > 0) {
+            const serialized = JSON.stringify(live.reps);
+            const changed = serialized !== dataSignatureRef.current.nebiolina;
+            if (changed) {
+              dataSignatureRef.current.nebiolina = serialized;
+              setNebiolinaReps(live.reps);
+              safeSetStorage(NEBIOLINA_STORAGE_KEY, serialized);
+            }
+            if (live.period) {
+              setNebiolinaPeriod(live.period);
+              safeSetStorage('hmb_nebiolina_period', live.period);
+            }
+            if (live.l1DateRange && isValidSheetCutoffString(live.l1DateRange)) {
+              setNebiolinaL1DateRange(live.l1DateRange);
+              safeSetStorage('hmb_nebiolina_l1', live.l1DateRange);
+            }
+            sourceSyncStateRef.current = {
+              ...sourceSyncStateRef.current,
+              nebiolina: resolveSourceSyncOutcome(prevSyncSnapshot.nebiolina, {
+                ok: true,
+                dataChanged: changed,
+                nowIso,
+                dataUpdatedThrough: parseSheetDataCutoff(live.l1DateRange).endDate,
+              }),
+            };
+            setCampaignLoadState((prev) =>
+              prev.nebiolina === 'ready' ? prev : { ...prev, nebiolina: 'ready' }
+            );
+            notifyActiveCampaignOutcome('nebiolina', true, now, nowIso);
+            return live;
+          }
+          throw new Error('Dữ liệu trống hoặc không hợp lệ');
+        } catch (err) {
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return null;
+          const now = new Date();
+          const nowIso = now.toISOString();
+          const errMsg = extractErrorMessage(err);
+          console.warn('Sync failed for source "nebiolina" (keeping last valid data):', errMsg);
+          const nextRec = resolveSourceSyncOutcome(prevSyncSnapshot.nebiolina, {
+            ok: false,
+            dataChanged: false,
+            nowIso,
+            errorMessage: errMsg,
+          });
+          sourceSyncStateRef.current = { ...sourceSyncStateRef.current, nebiolina: nextRec };
+          setCampaignLoadState((prev) => ({
+            ...prev,
+            nebiolina: nextRec.status === 'stale' ? 'ready' : 'error',
+          }));
+          notifyActiveCampaignOutcome('nebiolina', false, now, nowIso);
+          return null;
+        }
+      };
+
+      const runGeneralSync = async (): Promise<void> => {
+        try {
+          const live = await fetchLiveThiDuaData('Thi đua', 'hmb', '', signal);
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return;
+
+          const now = new Date();
+          const nowIso = now.toISOString();
+          if (live && live.reps.length > 0) {
+            const serialized = JSON.stringify(live.reps);
+            const changed = serialized !== dataSignatureRef.current.thiDua;
+            if (changed) {
+              dataSignatureRef.current.thiDua = serialized;
+              setSalesReps(live.reps);
+              safeSetStorage(LOCAL_STORAGE_KEY, serialized);
+            }
+            if (live.updatePeriod && isValidSheetCutoffString(live.updatePeriod)) {
+              setUpdatePeriod(live.updatePeriod);
+              safeSetStorage('hmb_update_period', live.updatePeriod);
+            }
+            sourceSyncStateRef.current = {
+              ...sourceSyncStateRef.current,
+              general: resolveSourceSyncOutcome(prevSyncSnapshot.general, {
+                ok: true,
+                dataChanged: changed,
+                nowIso,
+                dataUpdatedThrough: parseSheetDataCutoff(live.updatePeriod).endDate,
+              }),
+            };
+            setCampaignLoadState((prev) =>
+              prev.general === 'ready' ? prev : { ...prev, general: 'ready' }
+            );
+            notifyActiveCampaignOutcome('general', true, now, nowIso);
+            return;
+          }
+          throw new Error('Dữ liệu trống hoặc không hợp lệ');
+        } catch (err) {
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return;
+          const now = new Date();
+          const nowIso = now.toISOString();
+          const errMsg = extractErrorMessage(err);
+          console.warn('Sync failed for source "general" (keeping last valid data):', errMsg);
+          const nextRec = resolveSourceSyncOutcome(prevSyncSnapshot.general, {
+            ok: false,
+            dataChanged: false,
+            nowIso,
+            errorMessage: errMsg,
+          });
+          sourceSyncStateRef.current = { ...sourceSyncStateRef.current, general: nextRec };
+          setCampaignLoadState((prev) => ({
+            ...prev,
+            general: nextRec.status === 'stale' ? 'ready' : 'error',
+          }));
+          notifyActiveCampaignOutcome('general', false, now, nowIso);
+        }
+      };
+
+      const runGiftsD1Sync = async (): Promise<void> => {
+        try {
+          const live = await fetchLiveGiftInventory('quà tặng', 'gift', signal);
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return;
+          const nowIso = new Date().toISOString();
+          if (live && live.length > 0) {
+            const serialized = JSON.stringify(live);
+            const changed = serialized !== dataSignatureRef.current.gifts;
+            if (changed) {
+              dataSignatureRef.current.gifts = serialized;
+              setGiftInventory(live);
+              safeSetStorage(INVENTORY_STORAGE_KEY, serialized);
+            }
+            sourceSyncStateRef.current = {
+              ...sourceSyncStateRef.current,
+              gifts_d1: resolveSourceSyncOutcome(prevSyncSnapshot.gifts_d1, {
+                ok: true,
+                dataChanged: changed,
+                nowIso,
+              }),
+            };
+            return;
+          }
+          throw new Error('Dữ liệu trống hoặc không hợp lệ');
+        } catch (err) {
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return;
+          const errMsg = extractErrorMessage(err);
+          console.warn('Sync failed for source "gifts_d1" (keeping last valid data):', errMsg);
+          sourceSyncStateRef.current = {
+            ...sourceSyncStateRef.current,
+            gifts_d1: resolveSourceSyncOutcome(prevSyncSnapshot.gifts_d1, {
+              ok: false,
+              dataChanged: false,
+              nowIso: new Date().toISOString(),
+              errorMessage: errMsg,
+            }),
+          };
+        }
+      };
+
+      const runGiftsD2Sync = async (): Promise<void> => {
+        try {
+          const live = await fetchLiveGiftInventoryD2(signal);
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return;
+          const nowIso = new Date().toISOString();
+          if (live && live.length > 0) {
+            const serialized = JSON.stringify(live);
+            const changed = serialized !== dataSignatureRef.current.giftsD2;
+            if (changed) {
+              dataSignatureRef.current.giftsD2 = serialized;
+              setGiftInventoryD2(live);
+              safeSetStorage(INVENTORY_D2_STORAGE_KEY, serialized);
+            }
+            sourceSyncStateRef.current = {
+              ...sourceSyncStateRef.current,
+              gifts_d2: resolveSourceSyncOutcome(prevSyncSnapshot.gifts_d2, {
+                ok: true,
+                dataChanged: changed,
+                nowIso,
+              }),
+            };
+            return;
+          }
+          throw new Error('Dữ liệu trống hoặc không hợp lệ');
+        } catch (err) {
+          if (signal.aborted || requestId !== syncRequestIdRef.current) return;
+          const errMsg = extractErrorMessage(err);
+          console.warn('Sync failed for source "gifts_d2" (keeping last valid data):', errMsg);
+          sourceSyncStateRef.current = {
+            ...sourceSyncStateRef.current,
+            gifts_d2: resolveSourceSyncOutcome(prevSyncSnapshot.gifts_d2, {
+              ok: false,
+              dataChanged: false,
+              nowIso: new Date().toISOString(),
+              errorMessage: errMsg,
+            }),
+          };
+        }
+      };
+
+      try {
+        // Dispatch the active campaign's Google Sheet request FIRST, then launch remaining sources in parallel
+        const currentCampaign = activeCampaignRef.current;
+        let d2Promise: Promise<{ reps: SalesRep[]; updatePeriod: string } | null>;
+        let nebPromise: Promise<{
+          reps: NebiolinaRep[];
+          period: string;
+          l1DateRange: string;
+        } | null>;
+        let generalPromise: Promise<void>;
+
+        if (currentCampaign === 'nebiolina') {
+          nebPromise = runNebiolinaSync();
+          d2Promise = runD2Sync();
+          generalPromise = runGeneralSync();
+        } else if (currentCampaign === 'general') {
+          generalPromise = runGeneralSync();
+          d2Promise = runD2Sync();
+          nebPromise = runNebiolinaSync();
+        } else {
+          d2Promise = runD2Sync();
+          nebPromise = runNebiolinaSync();
+          generalPromise = runGeneralSync();
+        }
+
+        const giftsD2Promise = runGiftsD2Sync();
+        const giftsD1Promise = runGiftsD1Sync();
+
+        // Start Firebase history loading completely non-blocking (never delays dashboard or Google Sheets)
+        void loadFirebaseHistoryInBackground(requestId, signal, d2Promise, nebPromise);
+
+        await Promise.allSettled([
+          d2Promise,
+          nebPromise,
+          generalPromise,
+          giftsD2Promise,
+          giftsD1Promise,
+        ]);
+      } finally {
+        if (requestId === syncRequestIdRef.current) {
+          setIsSyncing(false);
+        }
       }
-
-      const toastMsg = buildActiveCampaignSyncToast({
-        activeCampaign: currentActiveCampaign,
-        prevState: prevSyncSnapshot,
-        nextState: nextSyncState,
-        isManualTrigger,
-        hasShownInitialToast: hasShownInitialSwrToastRef.current,
-        autoSavedHistoryCount,
-      });
-
-      if (toastMsg) {
-        hasShownInitialSwrToastRef.current = true;
-        showToast(toastMsg);
-      }
-    } catch (error) {
-      if (signal.aborted || requestId !== syncRequestIdRef.current) return;
-      console.error('Error syncing Google Sheets:', error);
-      if (isManualTrigger) {
-        showToast('⚠️ Không thể cập nhật số liệu mới. Đang hiển thị dữ liệu đã lưu gần nhất.');
-      }
-    } finally {
-      if (requestId === syncRequestIdRef.current) {
-        setIsSyncing(false);
-        setIsInitialLoading(false);
-      }
-    }
-  }, [showToast]);
+    },
+    [showToast, loadFirebaseHistoryInBackground]
+  );
 
   const handleAdminSignIn = useCallback(async () => {
     try {
@@ -1266,6 +1463,9 @@ export default function App() {
   };
 
   const isNebiolina = activeCampaign === 'nebiolina';
+  const activeCampaignLoadStatus = campaignLoadState[activeCampaign];
+  const isActiveCampaignLoading = activeCampaignLoadStatus === 'loading';
+  const isActiveCampaignError = activeCampaignLoadStatus === 'error';
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-red-100 selection:text-red-900">
@@ -1296,10 +1496,10 @@ export default function App() {
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-8">
         <AnimatePresence mode="wait">
-          {isInitialLoading ? (
-            /* SKELETON LOADING VIEW WHILE FETCHING GOOGLE SHEETS DATA */
+          {isActiveCampaignLoading ? (
+            /* SKELETON LOADING VIEW WHILE FETCHING ACTIVE CAMPAIGN GOOGLE SHEET */
             <SkeletonLoading
-              key="skeleton-loading"
+              key={`skeleton-loading-${activeCampaign}`}
               campaign={activeCampaign}
               message={
                 isNebiolina
@@ -1309,6 +1509,33 @@ export default function App() {
                   : 'Đang đồng bộ dữ liệu thi đua HMB T8–T10 từ Google Sheets...'
               }
             />
+          ) : isActiveCampaignError ? (
+            <motion.div
+              key={`load-error-${activeCampaign}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+              className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 text-center max-w-lg mx-auto my-6 sm:my-10 space-y-3"
+              role="alert"
+            >
+              <p className="text-base font-extrabold text-slate-900">
+                Chưa thể tải dữ liệu từ Google Sheets
+              </p>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Kết nối tạm thời bị gián đoạn và chưa có bản lưu gần nhất cho chiến dịch này. Vui lòng thử tải lại.
+              </p>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleSyncWithGoogleSheets(true)}
+                  disabled={isSyncing}
+                  className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 disabled:opacity-60 text-white text-sm font-bold transition-colors cursor-pointer"
+                >
+                  {isSyncing ? 'Đang tải lại...' : 'Thử tải lại'}
+                </button>
+              </div>
+            </motion.div>
           ) : isNebiolina ? (
             /* NEBIOLINA CAMPAIGN VIEW */
             <motion.div
@@ -1687,15 +1914,15 @@ export default function App() {
 
       {/* Floating Sync Notification Toast */}
       {syncToastMessage && (
-        <div 
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 right-3 left-3 sm:left-auto sm:right-5 z-50 bg-slate-900/95 backdrop-blur-sm text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700/60 flex items-center justify-between gap-3 text-xs font-semibold animate-in fade-in slide-in-from-bottom-3 duration-300"
+        <div
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 right-3 left-3 sm:left-auto sm:right-5 z-50 bg-slate-900/95 backdrop-blur-sm text-white px-4 py-2.5 sm:py-3 rounded-xl shadow-2xl border border-slate-700/60 flex items-center justify-between gap-3 text-xs font-semibold animate-in fade-in slide-in-from-bottom-3 duration-300"
           role="status"
           aria-live="polite"
         >
           <span className="break-words">{syncToastMessage}</span>
           <button
             type="button"
-            onClick={() => setSyncToastMessage(null)}
+            onClick={dismissToast}
             className="text-slate-200 hover:text-white transition-colors cursor-pointer text-sm min-w-[36px] min-h-[36px] flex items-center justify-center shrink-0"
             aria-label="Đóng thông báo"
           >

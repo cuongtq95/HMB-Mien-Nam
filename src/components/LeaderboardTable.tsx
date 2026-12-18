@@ -551,9 +551,9 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
       </div>
 
       {/* ======================================================== */}
-      {/* 1. MOBILE COMPACT EXPANDABLE LIST (< md)                 */}
+      {/* 1. MOBILE & TABLET COMPACT EXPANDABLE LIST (< lg)        */}
       {/* ======================================================== */}
-      <div className="block md:hidden divide-y divide-slate-200">
+      <div className="block lg:hidden divide-y divide-slate-200">
         {filteredData.length === 0 ? (
           <div className="p-8 text-center text-slate-600 text-sm">
             Không tìm thấy nhân sự phù hợp với điều kiện lọc.
@@ -814,68 +814,79 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
       </div>
 
       {/* ======================================================== */}
-      {/* 2. DESKTOP TABLE VIEW (Sticky Header, >= 12px/13-14px)   */}
+      {/* 2. DESKTOP TABLE VIEW (>= lg, zero horizontal scroll)    */}
       {/* ======================================================== */}
-      <div className="hidden md:block">
-        <div className="overflow-auto max-h-[75vh]">
-          <table className="w-full text-left text-[13px] sm:text-sm text-slate-700 border-separate border-spacing-0">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-700 font-bold uppercase tracking-wider text-xs select-none">
+      <div className="hidden lg:block">
+        <div className="overflow-y-auto max-h-[75vh]">
+          <table className="w-full table-fixed text-left text-[13px] xl:text-sm text-slate-700 border-separate border-spacing-0">
+            <colgroup>
+              <col className="w-[7%]" />
+              <col className="w-[22.5%]" />
+              <col className="w-[12.5%]" />
+              <col className="w-[6%]" />
+              <col className="w-[8.5%]" />
+              <col className="w-[6.5%]" />
+              <col className="w-[9.5%]" />
+              <col className="w-[15.5%]" />
+              <col className="w-[12%]" />
+            </colgroup>
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-700 font-bold uppercase tracking-tight xl:tracking-wider text-xs select-none">
               <tr>
                 <th
                   scope="col"
                   aria-sort={sortField === 'currentRank' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                  className="bg-slate-50 p-0 text-center border-b border-slate-200 w-[96px]"
+                  className="bg-slate-50 p-0 text-center align-bottom border-b border-slate-200"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('currentRank')}
-                    className="w-full py-3.5 px-3.5 flex items-center justify-center gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="w-full py-3 px-1.5 xl:px-2 flex items-center justify-center gap-0.5 uppercase tracking-tight xl:tracking-wider font-bold text-xs leading-tight text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                   >
                     <span>Hạng</span>
-                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                    <ArrowUpDown className="w-3 h-3 text-slate-600 shrink-0" />
                   </button>
                 </th>
 
                 <th
                   scope="col"
                   aria-sort={sortField === 'name' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                  className="bg-slate-50 p-0 border-b border-slate-200 min-w-[210px]"
+                  className="bg-slate-50 p-0 text-left align-bottom border-b border-slate-200"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('name')}
-                    className="w-full py-3.5 px-3.5 flex items-center gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-left"
+                    className="w-full py-3 px-2.5 xl:px-3 flex items-center gap-1 uppercase tracking-tight xl:tracking-wider font-bold text-xs leading-tight text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-left"
                   >
                     <span>Nhân viên</span>
-                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                    <ArrowUpDown className="w-3 h-3 text-slate-600 shrink-0" />
                   </button>
                 </th>
 
                 <th
                   scope="col"
                   aria-sort={sortField === 'region' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                  className="bg-slate-50 p-0 border-b border-slate-200 whitespace-nowrap"
+                  className="bg-slate-50 p-0 text-left align-bottom border-b border-slate-200"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('region')}
-                    className="w-full py-3.5 px-3 flex items-center gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-left"
+                    className="w-full py-3 px-2 xl:px-2.5 flex items-center gap-1 uppercase tracking-tight xl:tracking-wider font-bold text-xs leading-tight text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-left"
                   >
                     <span>Khu vực</span>
-                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                    <ArrowUpDown className="w-3 h-3 text-slate-600 shrink-0" />
                   </button>
                 </th>
 
                 <th
                   scope="col"
                   aria-sort={sortField === 'targetTotal' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                  className="bg-slate-50 p-0 text-right border-b border-slate-200 whitespace-nowrap"
+                  className="bg-slate-50 p-0 text-center align-bottom border-b border-slate-200"
                   title="Chỉ tiêu Target tổng mở mới"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('targetTotal')}
-                    className="w-full py-3.5 px-3 flex items-center justify-end gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="w-full py-3 px-1 xl:px-2 flex items-center justify-center uppercase tracking-tight xl:tracking-wider font-bold text-xs leading-tight text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-center"
                   >
                     <span>Target</span>
                   </button>
@@ -884,29 +895,29 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                 <th
                   scope="col"
                   aria-sort={sortField === 'openNew' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                  className="bg-slate-50 p-0 text-right border-b border-slate-200 whitespace-nowrap"
+                  className="bg-slate-50 p-0 text-center align-bottom border-b border-slate-200"
                   title={isD2 ? 'Số khách hàng Mở mới & tỷ lệ hoàn thành' : 'Thực hiện Mở mới điểm bán'}
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('openNew')}
-                    className="w-full py-3.5 px-3 flex items-center justify-end gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="w-full py-3 px-1.5 xl:px-2 flex items-center justify-center gap-0.5 uppercase tracking-tight xl:tracking-wider font-bold text-xs leading-tight text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-center"
                   >
                     <span>{isD2 ? 'KH Mở mới' : 'Mở mới'}</span>
-                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                    <ArrowUpDown className="w-3 h-3 text-slate-600 shrink-0" />
                   </button>
                 </th>
 
                 <th
                   scope="col"
                   aria-sort={sortField === 'reCover' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                  className="bg-slate-50 p-0 text-right border-b border-slate-200 whitespace-nowrap"
+                  className="bg-slate-50 p-0 text-center align-bottom border-b border-slate-200"
                   title={isD2 ? 'Số khách hàng Tái phủ' : 'Thực hiện Tái phủ điểm bán cũ'}
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('reCover')}
-                    className="w-full py-3.5 px-3 flex items-center justify-end gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="w-full py-3 px-1 xl:px-2 flex items-center justify-center uppercase tracking-tight xl:tracking-wider font-bold text-xs leading-tight text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-center"
                   >
                     <span>Tái phủ</span>
                   </button>
@@ -914,32 +925,40 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
 
                 <th
                   scope="col"
-                  className="bg-slate-50 py-3.5 px-3 text-right border-b border-slate-200 whitespace-nowrap"
+                  className="bg-slate-50 py-3 px-1.5 xl:px-2 text-center align-bottom leading-tight border-b border-slate-200"
                   title={isD2 ? 'Số lượng SKU Mở mới / SKU Tái phủ' : 'Cơ cấu phân bổ SKU (1 SKU / 2-4 SKU / >4 SKU)'}
                 >
-                  {isD2 ? 'SKU (MM/TP)' : 'SKU (1/2-4/>4)'}
+                  {isD2 ? (
+                    <>
+                      SKU <span className="whitespace-nowrap">(MM/TP)</span>
+                    </>
+                  ) : (
+                    <>
+                      SKU <span className="whitespace-nowrap">(1/2-4/&gt;4)</span>
+                    </>
+                  )}
                 </th>
 
                 <th
                   scope="col"
                   aria-sort={sortField === 'revenue' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                  className="bg-slate-50 p-0 text-right border-b border-slate-200 whitespace-nowrap"
+                  className="bg-slate-50 p-0 text-right align-bottom border-b border-slate-200"
                   title={isD2 ? 'Tổng Doanh số = DS Mở mới + DS Tái phủ' : 'Doanh số thực hiện'}
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('revenue')}
-                    className="w-full py-3.5 px-3.5 flex items-center justify-end gap-1 uppercase tracking-wider font-bold text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="w-full py-3 px-2 xl:px-3 flex items-center justify-end gap-0.5 uppercase tracking-tight xl:tracking-wider font-bold text-xs leading-tight text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-right"
                   >
                     <span>Doanh số</span>
-                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                    <ArrowUpDown className="w-3 h-3 text-slate-600 shrink-0" />
                   </button>
                 </th>
 
                 <th
                   scope="col"
                   aria-sort={sortField === 'totalScore' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                  className="bg-slate-50 p-0 text-right border-b border-slate-200 whitespace-nowrap"
+                  className="bg-slate-50 p-0 text-right align-bottom border-b border-slate-200"
                   title={
                     isD2
                       ? 'Tổng điểm = Điểm Doanh số + Điểm Độ phủ + Điểm SKU'
@@ -949,10 +968,10 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSort('totalScore')}
-                    className="w-full py-3.5 px-4 flex items-center justify-end gap-1 uppercase tracking-wider font-extrabold text-xs text-red-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="w-full py-3 px-2 xl:px-3 flex items-center justify-end gap-0.5 uppercase tracking-tight xl:tracking-wider font-extrabold text-xs leading-tight text-red-700 hover:bg-slate-100 transition-colors cursor-pointer text-right"
                   >
                     <span>Tổng điểm</span>
-                    <ArrowUpDown className="w-3.5 h-3.5 text-red-700 shrink-0" />
+                    <ArrowUpDown className="w-3 h-3 text-red-700 shrink-0" />
                   </button>
                 </th>
               </tr>
@@ -998,23 +1017,19 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                         } ${isBlankRep ? 'opacity-65 italic' : ''}`}
                       >
                         {/* Rank */}
-                        <td
-                          className={`py-3.5 px-3.5 text-center border-b border-slate-100 ${
-                            isSelected ? 'shadow-[inset_4px_0_0_0_#b91c1c]' : ''
-                          }`}
-                        >
-                          <div className="flex items-center justify-center gap-1.5">
+                        <td className="py-3 px-1.5 xl:px-2 text-center border-b border-slate-100 align-middle">
+                          <div className="flex flex-col items-center justify-center gap-0.5">
                             {getRankBadge(rep.currentRank)}
                             {getRankDelta(rep)}
                           </div>
                         </td>
 
                         {/* Sales Rep Name + Territory */}
-                        <td className="py-3.5 px-3.5 border-b border-slate-100">
-                          <div className="flex items-center gap-2 flex-wrap">
+                        <td className="py-3 px-2.5 xl:px-3 border-b border-slate-100 align-middle">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             {isBlankRep ? (
                               <span
-                                className="font-bold text-sm sm:text-[15px] text-slate-600 break-words"
+                                className="font-bold text-sm xl:text-[15px] text-slate-600 break-words leading-snug"
                                 title="Địa bàn chưa phân công nhân sự"
                               >
                                 {displayName}
@@ -1027,7 +1042,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                                   setActiveRepId(rep.id);
                                   onViewRep(rep);
                                 }}
-                                className={`font-bold text-sm sm:text-[15px] text-left transition-colors cursor-pointer underline-offset-4 hover:underline break-words ${
+                                className={`font-bold text-sm xl:text-[15px] text-left transition-colors cursor-pointer underline-offset-4 hover:underline break-words leading-snug ${
                                   isSelected
                                     ? 'text-red-800 underline'
                                     : 'text-slate-900 group-hover:text-red-700'
@@ -1038,7 +1053,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                               </button>
                             )}
                             {rep.currentRank === 1 && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
                                 Top 1
                               </span>
                             )}
@@ -1049,36 +1064,36 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                         </td>
 
                         {/* Region */}
-                        <td className="py-3.5 px-3 border-b border-slate-100 whitespace-nowrap">
-                          <span className="inline-block px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">
+                        <td className="py-3 px-2 xl:px-2.5 border-b border-slate-100 align-middle">
+                          <span className="inline-block px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 leading-snug break-words">
                             {rep.region}
                           </span>
                         </td>
 
                         {/* Target */}
-                        <td className="py-3.5 px-3 text-right font-mono tabular-nums font-semibold text-slate-700 border-b border-slate-100 whitespace-nowrap">
+                        <td className="py-3 px-1 xl:px-2 text-center font-mono tabular-nums font-semibold text-slate-700 border-b border-slate-100 align-middle">
                           {rep.targetTotal}
                         </td>
 
                         {/* Open New + Completion Rate */}
-                        <td className="py-3.5 px-3 text-right font-mono tabular-nums border-b border-slate-100 whitespace-nowrap">
-                          <div className="flex flex-col items-end gap-1">
+                        <td className="py-3 px-1.5 xl:px-2 text-center font-mono tabular-nums border-b border-slate-100 align-middle">
+                          <div className="flex flex-col items-center gap-1">
                             <span className="font-bold text-slate-900">{rep.openNew}</span>
                             {renderTargetBadge(rep, completionRate)}
                           </div>
                         </td>
 
                         {/* Re-cover */}
-                        <td className="py-3.5 px-3 text-right font-mono tabular-nums font-medium text-slate-700 border-b border-slate-100 whitespace-nowrap">
+                        <td className="py-3 px-1 xl:px-2 text-center font-mono tabular-nums font-medium text-slate-700 border-b border-slate-100 align-middle">
                           {rep.reCover}
                         </td>
 
                         {/* SKU Column */}
-                        <td className="py-3.5 px-3 text-right font-mono tabular-nums border-b border-slate-100 whitespace-nowrap">
+                        <td className="py-3 px-1.5 xl:px-2 text-center font-mono tabular-nums border-b border-slate-100 align-middle">
                           {isD2 ? (
                             <div>
                               <div className="font-semibold text-slate-900">
-                                {rep.skuOpenNew ?? 0} / {rep.skuReCover ?? 0}
+                                {rep.skuOpenNew ?? 0}/{rep.skuReCover ?? 0}
                               </div>
                               <div className="text-xs text-slate-600 mt-0.5">
                                 TB{' '}
@@ -1088,29 +1103,34 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                               </div>
                             </div>
                           ) : (
-                            <span className="font-semibold text-slate-900">
-                              {rep.sku1} / {rep.sku2_4} / {rep.skuGt4}
+                            <span className="font-semibold text-slate-900 whitespace-normal">
+                              {rep.sku1}/{rep.sku2_4}/{rep.skuGt4}
                             </span>
                           )}
                         </td>
 
                         {/* Revenue */}
-                        <td className="py-3.5 px-3.5 text-right font-mono tabular-nums border-b border-slate-100 whitespace-nowrap">
-                          <div className="font-bold text-slate-900">
+                        <td className="py-3 px-2 xl:px-3 text-right font-mono tabular-nums border-b border-slate-100 align-middle">
+                          <div className="font-bold text-slate-900 leading-snug">
                             {formatVND(rep.revenue, isPrivateMode)}
                           </div>
                           {isD2 && ((rep.revenueOpenNew ?? 0) > 0 || (rep.revenueReCover ?? 0) > 0) && (
-                            <div className="text-xs text-slate-600 mt-0.5">
-                              MM {isPrivateMode ? '***' : `${((rep.revenueOpenNew ?? 0) / 1000000).toFixed(1)}tr`} · TP{' '}
-                              {isPrivateMode ? '***' : `${((rep.revenueReCover ?? 0) / 1000000).toFixed(1)}tr`}
+                            <div className="text-xs text-slate-600 mt-0.5 leading-snug flex flex-wrap justify-end gap-x-1.5">
+                              <span className="whitespace-nowrap">
+                                MM {isPrivateMode ? '***' : `${((rep.revenueOpenNew ?? 0) / 1000000).toFixed(1)}tr`}
+                              </span>
+                              <span className="hidden xl:inline" aria-hidden="true">·</span>
+                              <span className="whitespace-nowrap">
+                                TP {isPrivateMode ? '***' : `${((rep.revenueReCover ?? 0) / 1000000).toFixed(1)}tr`}
+                              </span>
                             </div>
                           )}
                         </td>
 
                         {/* Total Competition Score */}
-                        <td className="py-3.5 px-4 text-right font-mono tabular-nums border-b border-slate-100 whitespace-nowrap">
+                        <td className="py-3 px-2 xl:px-3 text-right font-mono tabular-nums border-b border-slate-100 align-middle">
                           <span
-                            className={`inline-block px-2.5 py-1 rounded-lg font-extrabold text-sm transition-colors ${
+                            className={`inline-block px-2 py-1 rounded-lg font-extrabold text-[13px] xl:text-sm transition-colors whitespace-nowrap ${
                               isSelected && rep.totalScore > 0
                                 ? 'bg-red-700 text-white'
                                 : rep.totalScore > 0
@@ -1125,7 +1145,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
 
                       {/* Inline Expanded Detail Drawer (Clean flat structure, no nested cards) */}
                       {isExpanded && (
-                        <tr className="bg-slate-50 border-b border-slate-200 shadow-[inset_4px_0_0_0_#b91c1c]">
+                        <tr className="bg-slate-50 border-b border-slate-200">
                           <td colSpan={9} className="p-5">
                             <div className="space-y-4">
                               <div className="flex items-center justify-between border-b border-slate-200 pb-3 gap-3">

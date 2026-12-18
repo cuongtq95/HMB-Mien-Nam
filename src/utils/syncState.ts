@@ -166,3 +166,25 @@ export function buildActiveCampaignSyncToast(params: ActiveCampaignToastParams):
 
   return null;
 }
+
+export const SUCCESS_TOAST_DURATION_MS = 2000;
+export const ERROR_TOAST_DURATION_MS = 5000;
+
+/**
+ * Thời lượng hiển thị thông báo đồng bộ:
+ * - Thành công / thông tin ngắn: 2000ms để hạn chế che nội dung trên mobile.
+ * - Cảnh báo / lỗi: 5000ms để người dùng đủ thời gian đọc hướng dẫn.
+ */
+export function getToastDurationMs(message: string): number {
+  const normalized = (message || '').trim().toLowerCase();
+  if (
+    normalized.startsWith('⚠️') ||
+    normalized.includes('không thể') ||
+    normalized.includes('chưa thể') ||
+    normalized.includes('lỗi') ||
+    normalized.includes('thất bại')
+  ) {
+    return ERROR_TOAST_DURATION_MS;
+  }
+  return SUCCESS_TOAST_DURATION_MS;
+}

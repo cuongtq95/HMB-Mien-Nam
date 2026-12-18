@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { NebiolinaRep } from '../../types';
 import { formatVND, formatScore } from '../../utils/scoreCalculator';
 import { formatUnmetConditions } from '../../utils/csvExport';
+import { formatRevenueRatioPercent } from '../../utils/validateSalesData';
 import {
   X,
   Award,
@@ -439,9 +440,7 @@ export const NebiolinaRepDetailModal: React.FC<NebiolinaRepDetailModalProps> = (
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex sm:flex-col items-center sm:items-start justify-between">
                 <div className="text-xs font-bold text-slate-600 uppercase">Tỷ Trọng DS Mở Mới</div>
                 <div className="text-base sm:text-lg font-black text-amber-900 font-mono tabular-nums sm:mt-0.5">
-                  {rep.totalSales && rep.totalSales > 0
-                    ? `${((rep.newRevenue / rep.totalSales) * 100).toFixed(1)}%`
-                    : '100%'}
+                  {formatRevenueRatioPercent(rep.newRevenue, rep.totalSales)}
                 </div>
               </div>
             </div>
